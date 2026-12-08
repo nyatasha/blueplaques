@@ -32,6 +32,8 @@ const SOURCE = 'data/walks.json';
 export const ROUTE_FACTOR = 1.3;
 
 let walks = [];
+/** Walks dropped at load and why, so a bad stop reference is visible, not silent. */
+let problems = [];
 
 /** Slugs end up in hrefs and in generated directory names — check the shape. */
 const SLUG_RE = /^[a-z0-9-]+$/;
@@ -42,15 +44,15 @@ const SLUG_RE = /^[a-z0-9-]+$/;
  * A walk whose stops cannot all be resolved is dropped rather than rendered
  * short: a five-stop walk silently missing two stops is worse than no walk.
  */
-export function buildWalks(defs, byId) {
+export function buildWalks(defs, byId, report = null) {
   const out = [];
+  const reject = (slug, reason, ids = []) => report?.push({ slug: String(slug ?? ''), reason, ids });
   for (const def of defs || []) {
-    if (!def || !SLUG_RE.test(String(def.slug || ''))) continue;
-    const stops = (def.stops || []).map(stop => {
-      const plaque = byId.get(String(stop.id));
-      return plaque ? { plaque, note: stop.note || '' } : null;
-    });
-    if (!stops.length || stops.some(s => !s)) continue;
+    if (!def || !SLUG_RE.test(String(def.slug || ''))) { reject(def?.slug, 'bad-slug'); continue; }
+    const missing = (def.stops || []).map(stop => String(stop?.id)).filter(id => !byId.get(id));
+    if (missing.length) { reject(def.slug, 'unresolved-stops', missing); continue; }
+    const stops = (def.stops || []).map(stop => ({ plaque: byId.get(String(stop.id)), note: stop.note || '' }));
+    if (!stops.length) { reject(def.slug, 'no-stops'); continue; }
 
     let metres = 0;
     for (let i = 1; i < stops.length; i++) {
@@ -80,14 +82,21 @@ export async function loadWalks(byId) {
     const response = await fetch(SOURCE);
     if (!response.ok) throw new Error(String(response.status));
     const payload = await response.json();
-    walks = buildWalks(payload?.walks, byId);
-  } catch {
+    problems = [];
+    walks = buildWalks(payload?.walks, byId, problems);
+    if (problems.length) console.warn('walks: dropped', JSON.stringify(problems));
+  } catch (err) {
     walks = [];
+    problems = [{ slug: '', reason: 'load-failed', ids: [String(err?.message || err)] }];
   }
   return walks;
 }
 
 export const allWalks = () => walks;
+export const walkProblems = () => problems;
+
+/** Where a plaque sits on a walk (0-based), or -1. */
+export const stopIndex = (walk, id) => (walk ? walk.ids.indexOf(String(id)) : -1);
 export const walkBySlug = slug => walks.find(w => w.slug === slug) || null;
 
 /** The walks a given plaque appears on — powers the cross-link on the sheet. */

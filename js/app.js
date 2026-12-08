@@ -20,9 +20,9 @@ import { initSearch, clear as clearSearch } from './search.js';
 import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilters, isFiltered } from './filters.js';
 import { initPlaqueSheet, openPlaque, renderPlaqueSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
-import { initWalkScreen, renderWalks, showWalk } from './walk-screen.js';
+import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
-         walkProgress } from './walks.js';
+         walkProgress, walkProblems, stopIndex } from './walks.js';
 import { initMyLondon, renderMyLondon, showSegment } from './mylondon.js';
 import { syncUnlocks } from './achievements.js';
 import { celebrateIconic, loadIconicNotes, noteFor } from './celebrate.js';
@@ -866,23 +866,58 @@ function openWalkOnMap(walk) {
   announce(`${walk.name} — ${walk.stops.length} stops on the map.`);
 }
 
-function selectPlaque(id, { from } = {}) {
+/**
+ * Which walk stop an opened plaque is, if any: the one the walk screen asked
+ * for, or — with a walk on the map — the plaque's place on that walk. The
+ * sheet uses it to offer the previous and next stops.
+ */
+function walkStopFor(id, { walk, index } = {}) {
+  const explicit = walk ? walkBySlug(walk) : null;
+  if (explicit && explicit.ids[index] === id) return { slug: explicit.slug, index };
+  const onMap = state.filters.walk ? walkBySlug(state.filters.walk) : null;
+  const i = stopIndex(onMap, id);
+  return i >= 0 ? { slug: onMap.slug, index: i } : null;
+}
+
+function selectPlaque(id, { from, walk, index, expand = false } = {}) {
   const plaque = state.byId.get(id);
   if (!plaque) return;
+  state.walkStop = walkStopFor(id, { walk, index });
   setTab('map');
   // A search selection clears the query, so re-apply filters before moving the
   // camera — otherwise the marker may still be sitting outside the layer.
   refresh();
   trackEvent('plaque_opened', { fame: plaque.fame, category: plaque.category, from: from || 'unknown' });
-  showPlaque(id, Math.max(mapView.getMap().getZoom(), 16));
+  showPlaque(id, Math.max(mapView.getMap().getZoom(), 16), { expand });
+}
+
+/** Previous / next stop from the plaque sheet of a walk stop. */
+function stepWalkStop(delta) {
+  const ctx = state.walkStop;
+  const walk = ctx ? walkBySlug(ctx.slug) : null;
+  if (!walk) return;
+  const i = ctx.index + delta;
+  if (i < 0 || i >= walk.stops.length) return;
+  setWalkStep(walk.slug, i);
+  selectPlaque(walk.ids[i], { from: 'walk', walk: walk.slug, index: i, expand: true });
+  announce(`Stop ${i + 1} of ${walk.stops.length}: ${walk.stops[i].plaque.title}.`);
+}
+
+function backToWalk() {
+  const slug = state.walkStop?.slug;
+  if (!slug) return;
+  sheets.plaque.close();
+  setTab('walks');
+  showWalk(slug);
+  qs('#walk-step')?.scrollIntoView({ block: 'start' });
 }
 
 /**
  * Open a plaque's sheet and mark its marker as selected, then move the camera.
  * The sheet goes first so the camera can measure it and keep the marker clear.
  */
-function showPlaque(id, zoom) {
-  openPlaque(id);
+function showPlaque(id, zoom, { expand = false } = {}) {
+  openPlaque(id, { expand });
   mapView.syncSelection();
   mapView.focusPlaque(id, { zoom });
 }
@@ -981,6 +1016,8 @@ function wire() {
     onChooseAnother: () => findNext({ another: true }),
     onOpenCategory: openCategoryOnMap,
     onOpenWalk: slug => { setTab('walks'); showWalk(slug); },
+    onWalkStep: stepWalkStop,
+    onBackToWalk: backToWalk,
   });
 
   initFilters(sheets.filters, {
@@ -998,7 +1035,7 @@ function wire() {
   initQuestScreen(questAction);
 
   initWalkScreen({
-    onOpenPlaque: id => selectPlaque(id, { from: 'walk' }),
+    onOpenPlaque: (id, ctx = {}) => selectPlaque(id, { from: 'walk', ...ctx }),
     onStartWalk: openWalkOnMap,
   });
 
@@ -1123,6 +1160,7 @@ async function boot() {
   window.__lu = {
     state, progress: store.progress, events: recordedEvents,
     walks: allWalks,
+    walkProblems,
     reset: () => { store.resetProgress(); state.plaques.forEach(p => mapView.refreshMarker(p.id)); refresh(); },
     collect: (id, verified = false) => { handleCollect(state.byId.get(id), verified); },
     open: id => selectPlaque(id, { from: 'console' }),

@@ -1057,6 +1057,58 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 }
 .walk-note a { color: var(--blue); }
 
+/* Stop by stop: one stop, its address and the way on. Needs no map tiles. */
+.walk-step { padding: var(--sp-4); margin-bottom: var(--sp-2); }
+.walk-step-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.walk-step-name {
+  font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600;
+  letter-spacing: -0.01em; margin-top: var(--sp-1);
+}
+.walk-step-name:focus { outline: none; }
+.walk-step-dates { font-size: var(--fs-sm); color: var(--ink-400); margin-top: 2px; }
+.walk-step-address {
+  margin-top: var(--sp-3); padding: var(--sp-3);
+  background: var(--blue-050); border-radius: var(--r-md);
+}
+.walk-step-label {
+  display: block; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-500);
+  letter-spacing: var(--tracking-caps); text-transform: uppercase;
+}
+.walk-step-address p {
+  margin-top: 2px; font-size: var(--fs-md); font-weight: 600; color: var(--ink-800);
+  line-height: 1.4; -webkit-user-select: text; user-select: text;
+}
+.walk-step-address .btn-ghost { margin-top: var(--sp-1); padding-left: 0; color: var(--blue); }
+.walk-step-note { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600); line-height: 1.55; }
+.walk-step-next {
+  display: flex; gap: 6px; align-items: flex-start;
+  margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600); line-height: 1.5;
+}
+.walk-step-next svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 3px; color: var(--blue-400); }
+.walk-step-nav {
+  display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.walk-step-nav .btn { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center; }
+.walk-step-nav .btn[disabled] { opacity: .45; }
+.walk-step-nav svg { width: 15px; height: 15px; }
+.walk-route { list-style: none; margin: 0; padding: 0; }
+
+/* A plaque opened as a walk stop: back to the walk, previous, next. */
+.pq-walkstop {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  background: var(--blue-050); border-radius: var(--r-md);
+}
+.pq-walkstop-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap);
+  font-size: var(--fs-sm); color: var(--blue); text-align: left;
+}
+.pq-walkstop-back svg { width: 15px; height: 15px; flex-shrink: 0; }
+.pq-walkstop-nav { display: flex; gap: var(--sp-2); }
+.pq-walkstop-nav .btn[disabled] { opacity: .45; }
+.pq-walkstop-nav svg { width: 14px; height: 14px; }
+
 /* The cross-link from a plaque to the walks it is a stop on. */
 .pq-walks { margin-top: var(--sp-5); margin-bottom: var(--sp-4); }
 .pq-walk {

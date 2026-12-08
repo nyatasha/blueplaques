@@ -210,6 +210,19 @@ function syncZoomClass() {
   qs('#map')?.classList.toggle('zoomed-out', map.getZoom() < LABEL_MIN_ZOOM);
 }
 
+/**
+ * A screen-reader name for the pin: Leaflet gives a div icon role="button" but
+ * only a `title`, which iconic pins leave empty because their name is already
+ * printed beside them. The element is replaced on every icon swap and created
+ * only when the cluster first shows the marker, so this runs on both.
+ */
+function labelMarker(marker) {
+  const el = marker.getElement();
+  if (!el) return;
+  const p = marker._plaque;
+  el.setAttribute('aria-label', isCollected(p.id) ? `${p.title}, found` : p.title);
+}
+
 export function buildMarkers() {
   for (const plaque of state.plaques) {
     const marker = L.marker([plaque.lat, plaque.lng], {
@@ -220,6 +233,7 @@ export function buildMarkers() {
       title: plaque.fame >= 3 ? '' : plaque.title,
     });
     marker._plaque = plaque;
+    marker.on('add', () => labelMarker(marker));
     marker.on('click', () => onSelect(plaque.id, { from: 'marker' }));
     if (plaque.fame >= 3) {
       marker.bindTooltip(esc(plaque.title), {
@@ -304,6 +318,7 @@ export function refreshMarker(id, { pop = false } = {}) {
   if (!marker || !plaque) return;
   const icon = buildIcon(plaque);
   marker.setIcon(icon);
+  labelMarker(marker);
   const tip = marker.getTooltip();
   if (tip) {
     // Keep the iconic name label clear of the selection rings.

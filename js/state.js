@@ -33,6 +33,8 @@ export const state = {
   targetId: null,
   suggestedIds: [],       // recommendation history, for "Choose another" variety
   openPlaqueId: null,
+  /** { slug, index } when the open plaque was reached as a walk stop. */
+  walkStop: null,
 
   /**
    * Test override (see config.js). When true, a find counts as verified

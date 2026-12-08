@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -165,6 +166,13 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
 """)
 
     # ── checks ───────────────────────────────────────────────────────────────
+    # Every route stop must resolve in the catalogue the app actually ships.
+    walk_check = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "validate_walks.py"),
+                                 "--data", os.path.join(APP, "data")], capture_output=True, text=True)
+    if walk_check.returncode != 0:
+        fail("route-stop validation of the bundled data:\n" + walk_check.stdout)
+    walk_summary = walk_check.stdout.strip().splitlines()[-1]
+
     problems, files, total = [], 0, 0
     for dirpath, _, names in os.walk(WWW):
         for n in names:
@@ -196,7 +204,7 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
     digest = hashlib.sha256(read(os.path.join(APP, "data", "plaques.geojson")).encode()).hexdigest()[:12]
     print(f"build_www: OK  {files} files, {total / 1e6:.2f} MB  base=/{BASE}/  "
           f"plaques={len(geo['features'])} photos_stripped={stripped} geojson_sha256={digest}  "
-          f"smoke_driver={'yes' if with_smoke else 'no'}  "
+          f"smoke_driver={'yes' if with_smoke else 'no'}  [{walk_summary}]  "
           + " ".join(f"{k}@{v}" for k, v in versions.items()))
 
 
