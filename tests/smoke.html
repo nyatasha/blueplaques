@@ -57,7 +57,7 @@ group('loading app frame');
 try { localStorage.removeItem('londonUncovered:v0'); } catch { /* ignore */ }
 
 const frame = document.getElementById('app');
-frame.src = '/index.html';
+frame.src = '../index.html';
 
 // Wait for the *real* document. An iframe starts life on about:blank, which is
 // already `complete`, so a naive load-event wait captures the wrong Document.
@@ -860,7 +860,7 @@ if (lu) {
   try { localStorage.removeItem('londonUncovered:v0'); } catch { /* ignore */ }
   // A query parameter forces a real navigation: changing only the fragment is a
   // same-document move, so the app would never re-boot and read the token.
-  frame.src = `/index.html?fresh=${Date.now()}#${token}`;
+  frame.src = `../index.html?fresh=${Date.now()}#${token}`;
 
   // The new document is identifiable: storage was cleared, so it boots at zero
   // and puts the restore prompt up.
@@ -901,7 +901,7 @@ group('deep link');
   const target = frame.contentWindow.__lu.state.plaques[0];
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = `/index.html?plaque=${encodeURIComponent(target.id)}`;
+  frame.src = `../index.html?plaque=${encodeURIComponent(target.id)}`;
   const linked = await until(() => frame.contentWindow?.__lu &&
                                    frame.contentDocument?.getElementById('boot')?.hidden,
                              { timeout: 40000 });
@@ -922,7 +922,7 @@ group('deep link');
   // An id that is not in the dataset must leave a perfectly ordinary app.
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?plaque=not-a-real-id';
+  frame.src = '../index.html?plaque=not-a-real-id';
   const graceful = await until(() => frame.contentWindow?.__lu &&
                                      frame.contentDocument?.getElementById('boot')?.hidden,
                                { timeout: 40000 });
@@ -974,7 +974,7 @@ group('selected marker');
   async function boot(query) {
     frame.src = 'about:blank';
     await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-    frame.src = `/index.html${query}`;
+    frame.src = `../index.html${query}`;
     return until(() => frame.contentWindow?.__lu &&
                        frame.contentDocument?.getElementById('boot')?.hidden,
                  { timeout: 40000 });
@@ -1097,7 +1097,7 @@ group('category deep link');
 {
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?category=music';
+  frame.src = '../index.html?category=music';
   const cat = await until(() => frame.contentWindow?.__lu &&
                                 frame.contentDocument?.getElementById('boot')?.hidden,
                           { timeout: 40000 });
@@ -1122,7 +1122,7 @@ group('category deep link');
   // An unknown slug must leave an ordinary app rather than an empty map.
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?category=not-a-category';
+  frame.src = '../index.html?category=not-a-category';
   const okCat = await until(() => frame.contentWindow?.__lu &&
                                   frame.contentDocument?.getElementById('boot')?.hidden,
                             { timeout: 40000 });
@@ -1140,7 +1140,7 @@ group('walk analytics');
 {
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html';
+  frame.src = '../index.html';
   const app = await until(() => frame.contentWindow?.__lu &&
                                 frame.contentDocument?.getElementById('boot')?.hidden,
                           { timeout: 40000 });
@@ -1203,7 +1203,7 @@ group('A–Z directory');
   frame.src = 'about:blank';
   await until(() => frame.contentDocument?.URL === 'about:blank', { timeout: 8000 });
   frame.width = '390';
-  frame.src = '/blue-plaques/';
+  frame.src = '../blue-plaques/';
   const ready = await until(() => {
     const d = frame.contentDocument;
     return d?.querySelector('.dir-controls') && !d.querySelector('.dir-controls').hidden;

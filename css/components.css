@@ -219,6 +219,10 @@
   display: grid; place-items: center;
   color: var(--blue-400);
 }
+/* Without a size the icon fills the whole box and the hero's would cover the name. */
+.pq-thumb-fallback svg { width: 28px; height: 28px; }
+.pq-hero.pq-thumb-fallback { aspect-ratio: auto; height: 112px; }
+.pq-hero.pq-thumb-fallback svg { width: 44px; height: 44px; }
 .pq-peek-main { display: block; flex: 1; min-width: 0; }
 .pq-name {
   display: block;

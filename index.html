@@ -77,7 +77,6 @@
   </script>
   <!--/gen:jsonld-->
 
-  <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="css/tokens.css">
@@ -356,9 +355,10 @@
 
         <h2>Sources</h2>
         <p>Plaque data from <a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>
-           (public domain). Fame tiers are derived from Wikipedia monthly pageview counts. Map tiles
-           &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
-           contributors and <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>.
+           (public domain). Fame tiers are derived from Wikipedia monthly pageview counts.
+           <span id="map-credit">Map tiles &copy; <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>,
+           HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+           contributors and the GIS user community.</span>
            London Uncovered is an independent project and is not affiliated with or endorsed by English Heritage.</p>
       </div>
       <button type="button" id="reset-progress" class="btn btn-ghost btn-block btn-sm"

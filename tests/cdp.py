@@ -7,7 +7,7 @@ screenshots: launch, navigate, evaluate JavaScript (awaiting promises) and
 screenshot. Implements just the slice of WebSocket needed to talk to Chrome.
 
 Usage:
-    python3 tests/cdp.py smoke   [--port 8123]     # run tests/smoke.html
+    python3 tests/cdp.py smoke   [port] [base]     # run tests/smoke.html (base e.g. /blueplaques/)
     python3 tests/cdp.py shot <url> <out.png> [--width W] [--height H]
 """
 
@@ -251,12 +251,14 @@ def pick_dense_plaque():
     return best
 
 
-def run_smoke(port):
+def run_smoke(port, base="/"):
     browser = Chrome(width=390, height=900)
     try:
         pid, lat, lng = pick_dense_plaque()
         browser.grant_geolocation(f"http://localhost:{port}", lat, lng)
-        browser.navigate(f"http://localhost:{port}/tests/smoke.html#geo={pid}")
+        base = "/" + base.strip("/") + "/" if base.strip("/") else "/"
+        print(f"smoke: http://localhost:{port}{base}tests/smoke.html")
+        browser.navigate(f"http://localhost:{port}{base}tests/smoke.html#geo={pid}")
         ok = browser.wait_for("document.title.startsWith('SMOKE_')", timeout=120)
         if not ok:
             print("TIMED OUT waiting for the smoke test to finish")
@@ -290,7 +292,8 @@ def run_shot(url, out, width, height, actions=None, scale=2):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "smoke"
     if cmd == "smoke":
-        sys.exit(run_smoke(sys.argv[2] if len(sys.argv) > 2 else "8123"))
+        sys.exit(run_smoke(sys.argv[2] if len(sys.argv) > 2 else "8123",
+                           sys.argv[3] if len(sys.argv) > 3 else "/"))
     if cmd == "shot":
         url, out = sys.argv[2], sys.argv[3]
         w = int(sys.argv[4]) if len(sys.argv) > 4 else 390
