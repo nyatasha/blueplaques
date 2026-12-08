@@ -6,7 +6,7 @@
  * rebuilding.
  */
 
-import { MAP_START, LABEL_MIN_ZOOM, DISTANCE_FILTERS, BASEMAP } from './config.js';
+import { MAP_START, LABEL_MIN_ZOOM, DISTANCE_FILTERS, activeBasemap } from './config.js';
 import { state, isCollected } from './state.js';
 import { distanceMetres } from './geo.js';
 import { walkBySlug } from './walks.js';
@@ -98,11 +98,17 @@ function clusterIcon(group) {
 /* ── Setup ─────────────────────────────────────────────────────────────── */
 
 /**
- * Raster tiles (the default) or a single-file PMTiles vector basemap drawn by
- * protomaps-leaflet. The renderer is only fetched when a PMTiles basemap is
+ * Raster tiles (the default), a single-file PMTiles vector basemap drawn by
+ * protomaps-leaflet, or none at all (`kind: 'none'`: plaques on a plain
+ * background). The renderer is only fetched when a PMTiles basemap is
  * configured, so the raster path costs nothing extra.
  */
 function addBasemap(cfg) {
+  if (cfg.kind === 'none') {
+    // No tile layer at all: only the credit for the plaque data.
+    map.attributionControl.addAttribution(cfg.attribution);
+    return;
+  }
   if (cfg.kind === 'pmtiles') {
     const add = () => window.protomapsL.leafletLayer({
       url: new URL(cfg.url, document.baseURI).href,
@@ -132,15 +138,16 @@ function addBasemap(cfg) {
 
 export function initMap(handleSelect) {
   onSelect = handleSelect;
+  const basemap = activeBasemap();
 
   map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
-    maxZoom: BASEMAP.maxZoom,
+    maxZoom: basemap.maxZoom,
     tap: true,
   }).setView(MAP_START.center, MAP_START.zoom);
 
-  addBasemap(BASEMAP);
+  addBasemap(basemap);
 
   cluster = L.markerClusterGroup({
     showCoverageOnHover: false,

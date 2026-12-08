@@ -24,3 +24,10 @@ London Uncovered v0.md
 # Built basemaps (large; rebuilt by scripts/ios/extract_basemap.sh)
 basemap/
 *.pmtiles
+
+# Capacitor iOS: npm installs and the generated web bundle (scripts/ios/build_www.py)
+node_modules/
+www/
+
+# Local build output (xcodebuild DerivedData, bundle smoke screenshots)
+build/

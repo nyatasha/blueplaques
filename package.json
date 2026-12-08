@@ -1,0 +1,26 @@
+{
+  "name": "london-uncovered",
+  "version": "0.1.0",
+  "private": true,
+  "description": "London Uncovered: the website plus its Capacitor iOS wrapper. The website itself needs no build step.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "ios:www": "python3 scripts/ios/build_www.py",
+    "ios:sync": "python3 scripts/ios/build_www.py && cap sync ios",
+    "ios:bundle-smoke": "python3 tests/ios/bundle_smoke.py",
+    "ios:smoke": "bash tests/ios/sim_smoke.sh",
+    "test": "bash tests/run.sh",
+    "test:pages": "BASE_PATH=/blueplaques/ bash tests/run.sh"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "leaflet": "1.9.4",
+    "leaflet.markercluster": "1.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

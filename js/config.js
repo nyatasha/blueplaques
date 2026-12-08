@@ -183,6 +183,31 @@ export const PMTILES_BASEMAP = {
 };
 
 /**
+ * No basemap: plaques on a plain background, credit "OpenPlaques" only. Used by
+ * the iOS bundle while the map provider (decision D-1) is open, so the app
+ * ships no tiles whose terms are unresolved. Search, the list views and walks
+ * do not depend on tiles.
+ */
+export const NO_BASEMAP = {
+  kind: 'none',
+  maxZoom: 18,
+  attribution: '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
+};
+
+/**
+ * The basemap actually used. The website always gets BASEMAP. A packaged build
+ * may set `window.LU_ENV.basemap` ('none' | 'pmtiles') from a classic script
+ * that loads before the app (the iOS bundle's js/env.js, written by
+ * scripts/ios/build_www.sh).
+ */
+export function activeBasemap() {
+  const choice = globalThis.LU_ENV?.basemap;
+  if (choice === 'none') return NO_BASEMAP;
+  if (choice === 'pmtiles') return PMTILES_BASEMAP;
+  return BASEMAP;
+}
+
+/**
  * XP required to reach a level: 25n² + 25n − 50.
  * Level 1 = 0 XP, 2 = 100, 3 = 250, 4 = 450, 5 = 700 … (PRD §36)
  */

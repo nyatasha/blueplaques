@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.nyatasha.londonuncovered",
+  "appName": "London Uncovered",
+  "webDir": "www",
+  "loggingBehavior": "debug",
+  "server": {
+    "appStartPath": "blueplaques/index.html"
+  }
+}

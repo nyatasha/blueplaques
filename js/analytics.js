@@ -24,7 +24,9 @@
  * plaque ids, no identifiers of any kind (PRD §62, §64).
  */
 
-const ENDPOINT = 'https://nyatasha.goatcounter.com/count';
+// A packaged build can switch analytics off with `window.LU_ENV.analytics = false`
+// (the iOS bundle does, until it has a privacy policy: decision D-4).
+const ENDPOINT = globalThis.LU_ENV?.analytics === false ? '' : 'https://nyatasha.goatcounter.com/count';
 const SCRIPT_SRC = 'https://gc.zgo.at/count.js';
 
 /** Event name → GoatCounter path + human-readable title. */

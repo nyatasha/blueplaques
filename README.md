@@ -62,6 +62,7 @@ which works from a `file://` URL.
 
 ```bash
 bash tests/run.sh
+BASE_PATH=/blueplaques/ bash tests/run.sh   # smoke suite served at the GitHub Pages base path
 ```
 
 Three suites, all dependency-free:
@@ -496,6 +497,34 @@ Two things are deliberately left unset, each in one documented place:
   `PMTILES_BASEMAP` beside it is the offline candidate for the iOS app: a
   Protomaps PMTiles extract drawn by the vendored `vendor/protomaps-leaflet/`,
   which is fetched only when a basemap has `kind: 'pmtiles'`.
+
+---
+
+## iOS app (Capacitor, experimental)
+
+The iPhone app wraps the same files with Capacitor 8.6.3 (Swift Package
+Manager, no CocoaPods). Capacitor 9 needs Xcode 27, which runs only on Apple
+silicon, so 8.x is the line that builds with Xcode 26. The website still has no
+build step. The app gets a generated bundle in `www/` (gitignored) that keeps
+the Pages base path: Capacitor starts at `capacitor://localhost/blueplaques/index.html`.
+
+```bash
+nvm use && npm ci                        # Node from .nvmrc; exact versions from package-lock.json
+npm run ios:sync                         # python3 scripts/ios/build_www.py && cap sync ios
+npm run ios:bundle-smoke                 # the iOS smoke driver against www/ in headless Chrome
+SIM_NAME="iPhone 17" npm run ios:smoke   # build, install and launch on a simulator; needs Xcode 26.x
+```
+
+What the bundle changes, all through `scripts/ios/shell/app-env.js` and the
+build script:
+- Leaflet and markercluster are vendored from `node_modules`, so nothing loads from unpkg.
+- No basemap (`kind: 'none'`) until a map provider is chosen.
+- Analytics are off.
+- The bundled catalogue has no photo URLs.
+- A licences page is added.
+
+Links to static pages become in-app deep links. The bundle ID
+`io.github.nyatasha.londonuncovered` is provisional.
 
 ---
 

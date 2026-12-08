@@ -30,6 +30,8 @@ export function watchForInstallPrompt() {
 }
 
 export const isInstalled = () =>
+  // A packaged app (the iOS bundle sets LU_ENV.packaged) is already installed.
+  !!globalThis.LU_ENV?.packaged ||
   window.matchMedia?.('(display-mode: standalone)').matches === true ||
   window.navigator.standalone === true ||
   getSetting('homeScreenInstalled') === true;
