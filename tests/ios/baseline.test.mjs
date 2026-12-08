@@ -33,14 +33,16 @@ import { encodeBackup, decodeBackup, mergeBackup } from '../../js/backup.js';
 
 let passed = 0;
 const failures = [];
-const check = (name, ok, detail = '') => {
-  if (ok) { passed++; print(`  ok  ${name}`); return; }
+const check = (name, ok, detail = '', okDetail = '') => {
+  if (ok) { passed++; print(`  ok  ${name}${okDetail ? ` — ${okDetail}` : ''}`); return; }
   failures.push(`${name}${detail ? ` — ${detail}` : ''}`);
   print(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
 };
+// Prints expected and actual on both outcomes, so a passing log is evidence too.
 const eq = (name, actual, expected) =>
   check(name, JSON.stringify(actual) === JSON.stringify(expected),
-        `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+        `expected ${JSON.stringify(expected)}, actual ${JSON.stringify(actual)}`);
 const group = t => print(`\n  ${t}`);
 
 const PLAQUE = { id: '41802', title: 'Freddie Mercury', fame: 3 };
