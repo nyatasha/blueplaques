@@ -163,6 +163,26 @@ export const BASEMAP = {
 };
 
 /**
+ * Candidate offline basemap for the iOS app (not live): a Protomaps PMTiles
+ * extract of London, drawn on the device by the vendored protomaps-leaflet.
+ * No key, no tile server; the file is built by scripts/ios/extract_basemap.sh
+ * and kept out of git. To try it, point BASEMAP at this object.
+ * `maxNativeZoom` is the extract's highest data zoom.
+ */
+export const PMTILES_BASEMAP = {
+  kind: 'pmtiles',
+  url: 'basemap/london.pmtiles',
+  renderer: 'vendor/protomaps-leaflet/protomaps-leaflet.js',
+  flavor: 'light',
+  maxNativeZoom: 15,
+  maxZoom: 18,
+  attribution:
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+    '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> · ' +
+    '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
+};
+
+/**
  * XP required to reach a level: 25n² + 25n − 50.
  * Level 1 = 0 XP, 2 = 100, 3 = 250, 4 = 450, 5 = 700 … (PRD §36)
  */

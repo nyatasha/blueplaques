@@ -80,6 +80,16 @@ also takes screenshots:
 python3 tests/cdp.py shot http://localhost:8000/ shot.png 390 844
 ```
 
+`tests/ios/protomaps_experiment.py` compares today's Esri basemap with an offline
+Protomaps extract (the candidate for the iOS app) in the real app at phone size.
+It writes screenshots, timings and a request log, then runs the smoke suite
+against the Protomaps variant:
+
+```bash
+scripts/ios/extract_basemap.sh                      # needs the pmtiles CLI; writes basemap/london.pmtiles (gitignored)
+python3 tests/ios/protomaps_experiment.py basemap/london.pmtiles out/ --flavor grayscale
+```
+
 ---
 
 ## Data pipeline
@@ -483,6 +493,9 @@ Two things are deliberately left unset, each in one documented place:
   Canvas, which needs no API key. CARTO Positron now watermarks every tile
   requested without a key; the comment there explains how to switch back if
   you register one.
+  `PMTILES_BASEMAP` beside it is the offline candidate for the iOS app: a
+  Protomaps PMTiles extract drawn by the vendored `vendor/protomaps-leaflet/`,
+  which is fetched only when a basemap has `kind: 'pmtiles'`.
 
 ---
 

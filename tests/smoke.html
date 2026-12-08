@@ -93,6 +93,8 @@ if (lu) {
   group('map');
   await until(() => qa('.leaflet-marker-icon').length > 10);
   check('markers or clusters rendered', qa('.leaflet-marker-icon').length > 10, `${qa('.leaflet-marker-icon').length} icons`);
+  // A vector basemap's renderer may arrive a moment after the markers.
+  await until(() => qa('.leaflet-tile').length > 0);
   check('tiles requested', qa('.leaflet-tile').length > 0, `${qa('.leaflet-tile').length} tiles`);
   check('tile source needs no API key', !qa('.leaflet-tile').some(t => /cartocdn/.test(t.src)));
   eq('category chips rendered', qa('#chips .chip').length, 10);

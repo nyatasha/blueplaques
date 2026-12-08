@@ -97,6 +97,39 @@ function clusterIcon(group) {
 
 /* ── Setup ─────────────────────────────────────────────────────────────── */
 
+/**
+ * Raster tiles (the default) or a single-file PMTiles vector basemap drawn by
+ * protomaps-leaflet. The renderer is only fetched when a PMTiles basemap is
+ * configured, so the raster path costs nothing extra.
+ */
+function addBasemap(cfg) {
+  if (cfg.kind === 'pmtiles') {
+    const add = () => window.protomapsL.leafletLayer({
+      url: new URL(cfg.url, document.baseURI).href,
+      flavor: cfg.flavor,
+      lang: 'en',
+      maxZoom: cfg.maxZoom,
+      maxDataZoom: cfg.maxNativeZoom,
+      attribution: cfg.attribution,
+    }).addTo(map);
+    if (window.protomapsL) { add(); return; }
+    const script = document.createElement('script');
+    script.src = cfg.renderer;
+    script.onload = add;
+    document.head.append(script);
+    return;
+  }
+  const tileOptions = {
+    subdomains: cfg.subdomains,
+    maxZoom: cfg.maxZoom,
+    maxNativeZoom: cfg.maxNativeZoom,
+    detectRetina: false,
+  };
+  L.tileLayer(cfg.url, { ...tileOptions, attribution: cfg.attribution }).addTo(map);
+  // Place names ride above the base so the grey canvas stays uncluttered.
+  if (cfg.labels) L.tileLayer(cfg.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(map);
+}
+
 export function initMap(handleSelect) {
   onSelect = handleSelect;
 
@@ -107,15 +140,7 @@ export function initMap(handleSelect) {
     tap: true,
   }).setView(MAP_START.center, MAP_START.zoom);
 
-  const tileOptions = {
-    subdomains: BASEMAP.subdomains,
-    maxZoom: BASEMAP.maxZoom,
-    maxNativeZoom: BASEMAP.maxNativeZoom,
-    detectRetina: false,
-  };
-  L.tileLayer(BASEMAP.url, { ...tileOptions, attribution: BASEMAP.attribution }).addTo(map);
-  // Place names ride above the base so the grey canvas stays uncluttered.
-  if (BASEMAP.labels) L.tileLayer(BASEMAP.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(map);
+  addBasemap(BASEMAP);
 
   cluster = L.markerClusterGroup({
     showCoverageOnHover: false,
