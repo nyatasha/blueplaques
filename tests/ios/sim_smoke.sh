@@ -23,7 +23,11 @@ ROOT="$PWD"
 OUT="${1:-docs/ios-evidence/$(date +%F)/sim-smoke}"
 mkdir -p "$OUT"
 BUNDLE_ID="$(python3 -c 'import json;print(json.load(open("capacitor.config.json"))["appId"])')"
-DERIVED="$ROOT/build/ios-derived"
+# Build products must live outside iCloud-synced folders: ~/Documents here is
+# iCloud "Desktop & Documents", whose File Provider tags new folders with
+# FinderInfo, and codesign then refuses the app ("resource fork, Finder
+# information, or similar detritus not allowed").
+DERIVED="${DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/LondonUncovered-sim}"
 SUMMARY="$OUT/summary.txt"
 : > "$SUMMARY"
 say() { echo "$*" | tee -a "$SUMMARY"; }
@@ -36,7 +40,7 @@ if ! xcrun --find xcodebuild >/dev/null 2>&1 || ! xcrun simctl help >/dev/null 2
   say "BLOCKED: Xcode is not installed (xcode-select -p = $(xcode-select -p 2>&1)); no xcodebuild/simctl"
   exit 2
 fi
-say "xcode: $(xcodebuild -version | tr '\n' ' ')"
+say "xcode: $(xcodebuild -version | tr '\n' ' ') at ${DEVELOPER_DIR:-$(xcode-select -p)}"
 
 # ── 1b. no dev server ────────────────────────────────────────────────────────
 if python3 -c 'import json,sys;sys.exit(0 if "url" in json.load(open("capacitor.config.json")).get("server",{}) else 1)'; then
@@ -105,9 +109,28 @@ for _ in $(seq 1 240); do
 done
 
 # ── 4. screenshot, then clean up ─────────────────────────────────────────────
-sleep 1.5
+# The simulator's display can trail the web view by seconds (seen on an Intel
+# Mac: the first screenshot after PASS was a blank white page). Keep taking
+# screenshots until one shows content (tests/ios/screen_check.py) and the next
+# one is identical, i.e. the detail screen has painted and settled.
 SHOT="$OUT/sim-fixture-detail.png"
-xcrun simctl io "$UDID" screenshot "$SHOT" >/dev/null 2>&1 && say "screenshot: $SHOT"
+TMP_SHOT="$(mktemp -t lu-shot).png"
+prev="" shot_ok=0
+for i in $(seq 1 60); do
+  xcrun simctl io "$UDID" screenshot "$TMP_SHOT" >/dev/null 2>&1 || { sleep 1; continue; }
+  if python3 tests/ios/screen_check.py "$TMP_SHOT" >/dev/null; then
+    cur="$(shasum "$TMP_SHOT" | cut -d' ' -f1)"
+    if [ "$cur" = "$prev" ]; then shot_ok=1; break; fi
+    prev="$cur"
+  fi
+  sleep 1
+done
+cp "$TMP_SHOT" "$SHOT"; rm -f "$TMP_SHOT"
+if [ "$shot_ok" = 1 ]; then
+  say "screenshot: $SHOT (painted and stable after ${i} tries; $(python3 tests/ios/screen_check.py "$SHOT"))"
+else
+  say "FAIL: screen still blank or changing after 60 s; last screenshot kept at $SHOT"
+fi
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 kill "$LAUNCH_PID" 2>/dev/null || true
 
@@ -119,4 +142,5 @@ if [ -z "$verdict" ]; then
   say "FAIL: no verdict from the app within 120 s (console: $CONSOLE)"; exit 1
 fi
 say "verdict: $verdict"
+[ "$shot_ok" = 1 ] || exit 1
 case "$verdict" in "LU_SMOKE RESULT PASS"*) exit 0 ;; *) exit 1 ;; esac
