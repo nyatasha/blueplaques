@@ -66,6 +66,11 @@ final class LUUITests: XCTestCase {
     /// Taps once the element has stopped moving: sheets slide in and the map
     /// flies, and a tap during the animation lands on whatever was underneath.
     func tapSettled(_ el: XCUIElement, timeout: TimeInterval = 20) {
+        settle(el, timeout: timeout)
+        el.tap()
+    }
+
+    func settle(_ el: XCUIElement, timeout: TimeInterval = 20) {
         guard el.waitForExistence(timeout: timeout) else { return }
         var last = el.frame, stable = 0
         let until = Date().addingTimeInterval(timeout)
@@ -75,7 +80,21 @@ final class LUUITests: XCTestCase {
             stable = (now == last && el.isHittable) ? stable + 1 : 0
             last = now
         }
-        el.tap()
+    }
+
+    /// Drags the page up, as a thumb would, until `el` sits in the top half
+    /// of the screen, so what the test reads is also what is on screen.
+    func scrollIntoView(_ app: XCUIApplication, _ el: XCUIElement) {
+        let h = app.windows.firstMatch.frame.height
+        for _ in 0..<12 {
+            let y = el.frame.minY
+            if y > h * 0.08 && y < h * 0.5 { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y > h * 0.5 ? 0.75 : 0.35))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y > h * 0.5 ? 0.35 : 0.75))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            usleep(600_000)
+        }
+        print("LU_UI info \"\(el.label)\" on screen at y=\(Int(el.frame.minY)) of \(Int(h))")
     }
 
     func labelled(_ query: XCUIElementQuery, _ op: String, _ text: String) -> XCUIElement {
@@ -163,9 +182,9 @@ final class LUUITests: XCTestCase {
             check("map credit \"\(credit)\" visible on the map at the tap", !visible.isEmpty,
                   visible.first.map { "frame=\($0.frame)" } ?? "not on screen")
         }
+        settle(pin)
         shot(app, "online-1-walk-pins-and-credits")
-
-        tapSettled(pin)
+        pin.tap()
         print("LU_UI info tapped pin \"\(e.pin.title)\" at \(pin.frame)")
         let peek = labelled(web.buttons, "==", "Expand details for \(e.pin.title)")
         check("tapping the pin opens \(e.pin.title)", peek.waitForExistence(timeout: 20))
@@ -202,6 +221,7 @@ final class LUUITests: XCTestCase {
         // The eyebrow is uppercased by CSS, and WebKit exposes it that way.
         let count1 = labelled(web.staticTexts, "==[c]", "Stop 1 of \(e.walk.stopCount)")
         check("stop-by-stop card at stop 1", count1.waitForExistence(timeout: 30))
+        scrollIntoView(app, count1)
         check("stop 1 name", labelled(web.staticTexts, "==", s1.title).exists, s1.title)
         let a1 = readAfter("Address", in: web)
         check("stop 1 address read from the card", a1 == s1.address, "expected \"\(s1.address)\", actual \"\(a1 ?? "nil")\"")
