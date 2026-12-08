@@ -69,6 +69,7 @@ Three suites, all dependency-free:
 | Suite | Runner | Covers |
 |-------|--------|--------|
 | `tests/logic.test.mjs` | JavaScriptCore (ships with macOS) | XP and levels, Haversine distances, `localStorage` robustness, derived progress, achievements, quests, recommendation ranking, dataset integrity |
+| `tests/ios/baseline.test.mjs` | JavaScriptCore | the behaviour the iOS build must preserve: catalogue and walk counts, search → plaque id, walk → ordered stops, repeat discovery → no second reward, the saved-progress shape and `lu1` backup format (fixture in `tests/ios/fixtures/`) |
 | `tests/seo.test.py` | Python 3 | slug stability and collisions, HTML and URL escaping, generated page content, canonical URLs, relative paths, the internal link graph (category, nearby, walks), category and walk page contents, walk definitions and derived distances, the plaque URL map, sitemap contents |
 | `tests/smoke.html` | headless Chrome via `tests/cdp.py` | boot, marker rendering, layout and touch targets at 390 px, search, the collect flow, tab navigation, filters, categories, reset, `?plaque=` deep links |
 

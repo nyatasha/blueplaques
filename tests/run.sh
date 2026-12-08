@@ -30,6 +30,16 @@ else
 fi
 
 echo
+echo "── ios baseline suite ───────────────────────────────────────"
+if [ -x "$JSC" ]; then
+  baseline_out="$( cd tests && "$JSC" --module-file=ios/baseline.test.mjs 2>&1 )"
+  echo "$baseline_out" | grep -E '^(BASELINE|  FAIL)|Exception|Error' || true
+  echo "$baseline_out" | grep -q '^BASELINE PASS' || status=1
+else
+  echo "SKIP  JavaScriptCore not found at $JSC"
+fi
+
+echo
 echo "── seo suite ────────────────────────────────────────────────"
 python3 tests/seo.test.py || status=1
 
