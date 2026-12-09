@@ -90,14 +90,20 @@ final class LUUITests: XCTestCase {
     /// Drags the page up, as a thumb would, until `el` sits in the top half
     /// of the screen, so what the test reads is also what is on screen.
     func scrollIntoView(_ app: XCUIApplication, _ el: XCUIElement) {
+        // Slow drags held at the end, so the page does not fling past the
+        // target (Session 6: quick flicks on a long AX3 page left the walk
+        // controls above the screen after every try); shorter drags when close.
         let h = app.windows.firstMatch.frame.height
-        for _ in 0..<12 {
+        for attempt in 0..<12 {
             let y = el.frame.minY
             if y > h * 0.08 && y < h * 0.5 { break }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y > h * 0.5 ? 0.75 : 0.35))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y > h * 0.5 ? 0.35 : 0.75))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            let down = y > h * 0.5
+            let span = min(0.4, max(0.12, abs(y - h * 0.3) / h))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.75 : 0.35))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.75 - span : 0.35 + span))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
             usleep(600_000)
+            print("LU_UI info scroll \(attempt + 1): \"\(el.label.prefix(40))\" y \(Int(y)) → \(Int(el.frame.minY))")
         }
         print("LU_UI info \"\(el.label)\" on screen at y=\(Int(el.frame.minY)) of \(Int(h))")
     }
