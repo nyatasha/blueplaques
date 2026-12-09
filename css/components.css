@@ -1080,7 +1080,7 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 .walk-note a { color: var(--blue); }
 
 /* Stop by stop: one stop, its address and the way on. Needs no map tiles. */
-.walk-step { padding: var(--sp-4); margin-bottom: var(--sp-2); }
+.walk-step { padding: var(--sp-4); margin-bottom: var(--sp-2); container-type: inline-size; }
 .walk-step-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .walk-step-name {
   font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600;
@@ -1115,7 +1115,15 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   margin-top: var(--sp-4);
 }
 .walk-step-nav .btn { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center;
-                      white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+                      white-space: normal; text-align: center; line-height: 1.15; }
+/* Too narrow for three labels side by side (large text, or a small phone with
+   larger text): Plaque details takes its own row, Previous and Next share the
+   next one, so no label breaks mid-word. 18.5em ≈ the three labels' natural
+   width; an iPhone SE at the default text size (≈19em) keeps the single row. */
+@container (max-width: 18.5em) {
+  .walk-step-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .walk-step-nav [data-act="step-details"] { grid-column: 1 / -1; order: -1; }
+}
 .walk-step-nav .btn[disabled] { opacity: .45; }
 .walk-step-nav svg { width: 15px; height: 15px; }
 .walk-route { list-style: none; margin: 0; padding: 0; }
