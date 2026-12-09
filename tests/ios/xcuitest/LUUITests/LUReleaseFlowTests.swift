@@ -236,4 +236,31 @@ extension LUUITests {
         sleep(1)
         check("R4 about, licences, orientation", failures == 0, "failures=\(failures)")
     }
+
+    /// A reviewer far from London (the runner moves the simulated position to
+    /// Cupertino; permission was granted in R1): Near you lists the closest
+    /// plaques in km, says how far they are, and the map keeps its plaques.
+    func testR5FarAway() throws {
+        let app = launch()
+        let web = waitBoot(app)
+        let near = nearYouButton(web)
+        check("Near you on the map", near.waitForExistence(timeout: 20))
+        tapSettled(near)
+        let note = labelled(web.staticTexts, "BEGINSWITH", "The nearest plaque is")
+        check("says how far the nearest plaque is", note.waitForExistence(timeout: 20), note.exists ? note.label : "missing")
+        let heading = labelled(web.staticTexts, "==[c]", "Closest still to find")
+        check("Near you lists the closest plaques", heading.waitForExistence(timeout: 20))
+        let rows = linksAfter("Closest still to find", in: web, count: 3)
+        check("rows show distances in km", rows.count == 3 && rows.allSatisfy { $0.contains("km") }, rows.joined(separator: " | "))
+        screen("R5-1-near-you-far-away")
+        tapSettled(labelled(web.buttons, "==", "Close"))
+        sleep(2)
+        let window = app.windows.firstMatch.frame
+        let pins = web.buttons.allElementsBoundByIndex.filter {
+            $0.exists && $0.frame.width < 60 && $0.frame.height < 60 && $0.frame.minY > window.height * 0.25
+                && $0.frame.maxY < window.height * 0.75 && window.contains($0.frame) }
+        check("map still shows plaques after Near you", pins.count > 3, "\(pins.count) small buttons (pins/clusters) in the map area")
+        screen("R5-2-map-after-near-you")
+        check("R5 far away", failures == 0, "failures=\(failures)")
+    }
 }

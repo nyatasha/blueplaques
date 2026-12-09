@@ -21,6 +21,10 @@ makes the taps a person would make:
       app is not running: the find is there, verified.
   R2  relaunch → My London totals unchanged → plaque "Found · verified".
   R3  Wikipedia and Directions open in Safari; the app keeps its place.
+  R4  About tells the app's privacy facts, licences list every shipped notice,
+      and the app stays portrait when the phone turns.
+  R5  position moved to Cupertino: Near you lists plaques in km, says how far
+      they are, and the map keeps its plaques (no empty screen).
 
 During R1 and R2 an lsof watch (device_tests.SocketWatch) records every
 non-loopback socket of the app and its WebKit processes; it is stopped before
@@ -50,6 +54,7 @@ ROOT, BUNDLE_ID, run, stamp = dt.ROOT, dt.BUNDLE_ID, dt.run, dt.stamp
 dt.UIT_DERIVED = os.path.join(dt.HOME, "Library/Developer/Xcode/DerivedData/LondonUncovered-uitests-release")
 WALK = "chelsea-riverside"
 DURABLE_KEY = "CapacitorStorage.londonUncovered:v0"
+FAR = (37.3349, -122.0090)                # Apple Park, Cupertino: where App Review may be
 HOOK_STRINGS = ("LUBlockNetworkVia", "LULocationLog", "LULocationFault", "LUProgressDump", "LUProgressCollect",
                 "LUNetProbe", "LU_NET ", "LU_LOC ")
 
@@ -254,6 +259,11 @@ def main():
         dt.run_uitest("testR3OutboundLinks", udid, out, env, rep, "R3")
         rep.say(f"\n── R4 About, licences, orientation ({stamp()}) ──")
         dt.run_uitest("testR4AboutLicencesOrientation", udid, out, env, rep, "R4")
+        loc = run(["xcrun", "simctl", "location", udid, "set", f"{FAR[0]},{FAR[1]}"])
+        rep.check("device", "simulated position moved far from London (App Review)", loc.returncode == 0,
+                  f"{FAR[0]},{FAR[1]} {loc.stderr.strip()}")
+        rep.say(f"\n── R5 far from London ({stamp()}) ──")
+        dt.run_uitest("testR5FarAway", udid, out, env, rep, "R5")
     finally:
         if keep:
             rep.say(f"kept device {name} {udid}")
