@@ -9,11 +9,13 @@
 /* Begin PBXBuildFile section */
 		A1000000000000000000B001 /* LUUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F001 /* LUUITests.swift */; };
 		A1000000000000000000B0A1 /* LULocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A1 /* LULocationTests.swift */; };
+		A1000000000000000000B0B1 /* LUReleaseFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0B1 /* LUReleaseFlowTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A1000000000000000000F001 /* LUUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUUITests.swift; sourceTree = "<group>"; };
 		A1000000000000000000F0A1 /* LULocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LULocationTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0B1 /* LUReleaseFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUReleaseFlowTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000F002 /* LUUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LUUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -41,6 +43,7 @@
 			children = (
 				A1000000000000000000F001 /* LUUITests.swift */,
 				A1000000000000000000F0A1 /* LULocationTests.swift */,
+				A1000000000000000000F0B1 /* LUReleaseFlowTests.swift */,
 			);
 			path = LUUITests;
 			sourceTree = "<group>";
@@ -107,6 +110,7 @@
 			files = (
 				A1000000000000000000B001 /* LUUITests.swift in Sources */,
 				A1000000000000000000B0A1 /* LULocationTests.swift in Sources */,
+				A1000000000000000000B0B1 /* LUReleaseFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

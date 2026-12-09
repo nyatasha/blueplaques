@@ -1,0 +1,239 @@
+import XCTest
+
+/// Release review (Session 6): one person's first walk in the installed app,
+/// end to end, under the real discovery rules (no test mode, no hooks), run by
+/// tests/ios/release_flow.py against a Release (or Debug) build.
+///
+///   R1  launch → search → plaque (no location: "Mark as seen" only) → walk,
+///       stop by stop → Plaque details → "Use my location to verify finds" →
+///       iOS alert → Allow → "Collect this discovery" (inside 100 m, verified)
+///       → Iconic card shows the XP the rules give → the next stop (outside
+///       100 m) offers only "Mark as seen" → My London totals → terminate.
+///   R2  relaunch → My London totals unchanged → the plaque shows
+///       "Found · verified" and its collected date.
+///   R3  outbound links (Wikipedia, Directions) leave the app for Safari and
+///       the app keeps its place.
+///
+/// Expected values arrive in LU_RELEASE, computed by the runner from the data
+/// bundled in the app and the XP rules in js/config.js. The runner sets the
+/// simulated position to the first stop's coordinates and resets location
+/// permission before R1.
+extension LUUITests {
+    struct RelStop: Decodable { let id: String; let title: String; let address: String; let query: String }
+    struct RelExpect: Decodable {
+        let first: RelStop           // walk stop 1, where the simulated position is
+        let second: RelStop          // walk stop 2, outside the verify radius
+        let secondMetres: Int
+        let walkName: String
+        let walkStops: Int
+        let xp: Int                  // XP for the verified find
+        let count: Int
+        let radius: Int
+    }
+
+    func relExpect() throws -> RelExpect {
+        let raw = try XCTUnwrap(env["LU_RELEASE"], "LU_RELEASE not set")
+        return try JSONDecoder().decode(RelExpect.self, from: Data(raw.utf8))
+    }
+
+    /// The totals My London shows, read off the screen.
+    func myLondonTotals(_ app: XCUIApplication, _ web: XCUIElement, _ shotName: String) -> (String, String) {
+        let found = labelled(web.staticTexts, "==", "discoveries found")
+        for attempt in 1...3 {
+            tapSettled(attempt == 2 ? labelled(web.buttons, "==", "Your discoveries — open My London")
+                                    : labelled(web.buttons, "==", "My London"))
+            if found.waitForExistence(timeout: 8) { break }
+            print("LU_UI info My London not on screen after tap \(attempt)")
+        }
+        let count = found.exists ? (readBefore("discoveries found", in: web) ?? "nil") : "not shown"
+        let xpEl = labelled(web.staticTexts, "ENDSWITH", " XP")
+        let xp = xpEl.exists ? xpEl.label : "not shown"
+        print("LU_UI read count=\(count) xp=\(xp)")
+        shot(app, shotName)
+        return (count, xp)
+    }
+
+    func testR1FirstWalkAndDiscovery() throws {
+        let e = try relExpect()
+        mark("launch")
+        let app = launch()
+        let web = waitBoot(app)
+        let (quiet, detail) = noPromptFor(8, web)
+        check("no location prompt at start-up", quiet, detail)
+        shot(app, "R1-1-launch")
+
+        // Search → plaque. No position yet, so the rules allow only "Mark as seen".
+        openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+        tapSettled(labelled(web.buttons, "==", "Expand details for \(e.first.title)"))
+        _ = labelled(web.staticTexts, "==", e.first.address).waitForExistence(timeout: 10)
+        let addr = readAfter("Address", in: web)
+        check("search → plaque address", addr == e.first.address, "expected \"\(e.first.address)\", actual \"\(addr ?? "nil")\"")
+        check("no position: offers Mark as seen", labelled(web.buttons, "==", "Mark as seen").exists)
+        check("no position: no verified collect offered", !labelled(web.buttons, "CONTAINS", "Collect this discovery").exists)
+        check("no position: offers to use location", labelled(web.buttons, "CONTAINS", "Use my location to verify finds").exists)
+        shot(app, "R1-2-search-plaque-no-location")
+        tapSettled(labelled(web.buttons, "==", "Close"))
+
+        // Walk, stop by stop.
+        tapSettled(labelled(web.buttons, "==", "Walks"))
+        let card = labelled(web.links, "CONTAINS", e.walkName)
+        check("walk card \(e.walkName)", card.waitForExistence(timeout: 30))
+        tapSettled(card)
+        let stop1 = labelled(web.staticTexts, "==[c]", "Stop 1 of \(e.walkStops)")
+        check("walk opens at stop 1", stop1.waitForExistence(timeout: 30))
+        scrollIntoView(app, stop1)
+        let a1 = readAfter("Address", in: web)
+        check("stop 1 is \(e.first.title)", labelled(web.staticTexts, "==", e.first.title).exists && a1 == e.first.address,
+              "address \"\(a1 ?? "nil")\"")
+        let next = labelled(web.buttons, "==", "Next stop: \(e.second.title)")
+        check("Next names stop 2", next.exists)
+        tapSettled(next)
+        check("advanced to stop 2", labelled(web.staticTexts, "==[c]", "Stop 2 of \(e.walkStops)").waitForExistence(timeout: 15))
+        let prev = labelled(web.buttons, "BEGINSWITH", "Previous stop")
+        check("Previous stop button", prev.exists, prev.exists ? prev.label : "missing")
+        tapSettled(prev)
+        check("back at stop 1", stop1.waitForExistence(timeout: 15))
+        shot(app, "R1-3-walk-stop1")
+        let details = labelled(web.buttons, "==", "Plaque details: \(e.first.title)")
+        check("Plaque details for stop 1", details.exists)
+        tapSettled(details)
+        let strip = labelled(web.buttons, "CONTAINS[c]", "Stop 1 of \(e.walkStops)")
+        check("sheet opened as walk stop 1", strip.waitForExistence(timeout: 20), strip.exists ? strip.label : "missing")
+
+        // Record the discovery under the real rules: ask for location from the sheet.
+        let use = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
+                               labelled(web.buttons, "CONTAINS", "Use my location to verify finds"))
+        check("sheet offers Use my location", use.exists && use.isHittable)
+        mark("tap-use-location")
+        use.tap()
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 15) {
+            check("iOS asks for location after the tap", true, alert.label)
+            screen("R1-4-system-alert")
+            answer(alert, "Allow While Using App")
+        } else {
+            check("iOS asks for location after the tap", false, "no alert within 15 s")
+        }
+        let collect = labelled(web.buttons, "CONTAINS", "Collect this discovery")
+        check("inside \(e.radius) m: Collect this discovery offered", collect.waitForExistence(timeout: 30))
+        let note = labelled(web.staticTexts, "BEGINSWITH", "You're ")
+        check("sheet says the find will be verified", note.exists && note.label.hasSuffix("this find will be verified."),
+              note.exists ? note.label : "missing")
+        shot(app, "R1-5-collect-offered")
+        let btn = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id), collect)
+        mark("tap-collect")
+        btn.tap()
+        let done = labelled(web.buttons, "==", "Added to my London")
+        check("Iconic card shown", done.waitForExistence(timeout: 15))
+        let xpCard = labelled(web.staticTexts, "==", "+\(e.xp) XP")
+        check("card shows the XP the rules give", xpCard.exists,
+              "expected \"+\(e.xp) XP\", actual \(labelled(web.staticTexts, "BEGINSWITH", "+").exists ? labelled(web.staticTexts, "BEGINSWITH", "+").label : "none")")
+        shot(app, "R1-6-iconic-card")
+        tapSettled(done)
+        let found = labelled(web.buttons, "CONTAINS", "Found · verified")
+        check("sheet now shows Found · verified", found.waitForExistence(timeout: 15))
+
+        // Stop 2 is outside the radius: only "Mark as seen".
+        let sheetNext = labelled(web.buttons, "==", "Next stop: \(e.second.title)")
+        check("sheet offers the next stop", sheetNext.waitForExistence(timeout: 10))
+        tapSettled(sheetNext)
+        let strip2 = labelled(web.buttons, "CONTAINS[c]", "Stop 2 of \(e.walkStops)")
+        check("sheet moved to stop 2", strip2.waitForExistence(timeout: 20))
+        let seen = actionButton(web, Find(query: e.second.query, title: e.second.title, id: e.second.id),
+                                labelled(web.buttons, "==", "Mark as seen"))
+        check("outside \(e.radius) m (\(e.secondMetres) m): offers Mark as seen", seen.exists)
+        check("outside \(e.radius) m: no verified collect offered", !labelled(web.buttons, "CONTAINS", "Collect this discovery").exists)
+        shot(app, "R1-7-stop2-outside-radius")
+        tapSettled(labelled(web.buttons, "==", "Close"))
+
+        let (count, xp) = myLondonTotals(app, web, "R1-8-mylondon")
+        check("My London count", count == String(e.count), "expected \(e.count), actual \(count)")
+        check("My London XP", xp == "\(e.xp) XP", "expected \"\(e.xp) XP\", actual \"\(xp)\"")
+
+        sleep(2)
+        mark("terminate")
+        app.terminate()
+        check("app terminated", app.wait(for: .notRunning, timeout: 10), "state=\(app.state.rawValue)")
+        check("R1 first walk and discovery", failures == 0, "failures=\(failures)")
+    }
+
+    func testR2RelaunchProgress() throws {
+        let e = try relExpect()
+        mark("relaunch")
+        let app = launch()
+        let web = waitBoot(app)
+        let (count, xp) = myLondonTotals(app, web, "R2-1-mylondon-after-relaunch")
+        check("after relaunch: count", count == String(e.count), "expected \(e.count), actual \(count)")
+        check("after relaunch: XP", xp == "\(e.xp) XP", "expected \"\(e.xp) XP\", actual \"\(xp)\"")
+        tapSettled(labelled(web.buttons, "==", "Map"))
+        openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+        let found = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
+                                 labelled(web.buttons, "CONTAINS", "Found · verified"))
+        check("after relaunch: \(e.first.title) Found · verified", found.exists)
+        check("after relaunch: collected date shown", labelled(web.staticTexts, "BEGINSWITH", "Collected ").exists)
+        check("after relaunch: no second collect offered", !labelled(web.buttons, "CONTAINS", "Collect this discovery").exists
+              && !labelled(web.buttons, "==", "Mark as seen").exists)
+        shot(app, "R2-2-plaque-after-relaunch")
+        check("R2 relaunch progress", failures == 0, "failures=\(failures)")
+    }
+
+    func testR3OutboundLinks() throws {
+        let e = try relExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for (label, op) in [("Wikipedia", "=="), ("Directions", "CONTAINS")] {
+            openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+            let link = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
+                                    labelled(web.links, op, label))
+            check("\(label) link in the sheet", link.exists && link.isHittable)
+            link.tap()
+            let left = safari.wait(for: .runningForeground, timeout: 20)
+            check("\(label) opens in Safari, outside the app", left, "safari state=\(safari.state.rawValue)")
+            screen("R3-\(label)-in-safari")
+            app.activate()
+            check("\(label): back in the app, still on the plaque",
+                  app.wait(for: .runningForeground, timeout: 10) &&
+                  labelled(web.staticTexts, "==", e.first.title).waitForExistence(timeout: 10))
+            shot(app, "R3-\(label)-back-in-app")
+            tapSettled(labelled(web.buttons, "==", "Close"))
+        }
+        check("R3 outbound links", failures == 0, "failures=\(failures)")
+    }
+
+    /// About tells the truth about the app, the licences page carries every
+    /// shipped notice, and the app stays in the portrait layout it was tested in.
+    func testR4AboutLicencesOrientation() throws {
+        let app = launch()
+        let web = waitBoot(app)
+        tapSettled(labelled(web.buttons, "==", "About London Uncovered"))
+        let privacy = labelled(web.staticTexts, "BEGINSWITH", "This app makes no network requests of its own")
+        check("About: app privacy wording", privacy.waitForExistence(timeout: 15), privacy.exists ? String(privacy.label.prefix(80)) : "missing")
+        check("About: no browser wording", !labelled(web.staticTexts, "CONTAINS", "browser's local storage").exists)
+        check("About: no link to the A–Z page the app lacks", !labelled(web.links, "CONTAINS", "full list of London blue plaques").exists)
+        let lic = labelled(web.links, "==", "Open-source licences")
+        scrollIntoView(app, lic)
+        shot(app, "R4-1-about")
+        tapSettled(lic)
+        let heading = labelled(web.staticTexts, "==", "Open-source licences")
+        check("licences page opens inside the app", heading.waitForExistence(timeout: 15))
+        for name in ["Leaflet 1.9.4", "Capacitor iOS", "Capacitor Geolocation", "ion-ios-geolocation", "Capacitor Cordova bridge"] {
+            check("licences: \(name)", labelled(web.staticTexts, "BEGINSWITH", name).exists)
+        }
+        check("licences: Apache License 2.0 text", labelled(web.staticTexts, "CONTAINS", "Version 2.0, January 2004").exists)
+        shot(app, "R4-2-licences")
+        tapSettled(labelled(web.links, "CONTAINS", "Back to the app"))
+        check("back to the app", labelled(web.buttons, "==", "Walks").waitForExistence(timeout: 30))
+
+        let before = app.windows.firstMatch.frame
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        let after = app.windows.firstMatch.frame
+        screen("R4-3-device-turned-landscape")
+        check("app stays portrait when the phone turns", after.width < after.height,
+              "window \(Int(before.width))×\(Int(before.height)) → \(Int(after.width))×\(Int(after.height))")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        check("R4 about, licences, orientation", failures == 0, "failures=\(failures)")
+    }
+}

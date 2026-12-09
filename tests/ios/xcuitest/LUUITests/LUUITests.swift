@@ -270,7 +270,14 @@ final class LUUITests: XCTestCase {
         // Suggestions are role="option" rows; match them whatever element
         // type WebKit gives them. Case-sensitive, so the typed lowercase query
         // in the field does not match.
-        check("typed into search", (field.value as? String) == e.search.query, "\(field.value ?? "nil")")
+        // A freshly created simulator can still be delivering keystrokes when
+        // typeText returns: wait for the value, and report the value checked
+        // (Session 6: the check failed, while the message, which read the
+        // value again a moment later, showed the whole query).
+        var typed = (field.value as? String) ?? ""
+        let typedBy = Date().addingTimeInterval(5)
+        while typed != e.search.query && Date() < typedBy { usleep(200_000); typed = (field.value as? String) ?? "" }
+        check("typed into search", typed == e.search.query, "expected \"\(e.search.query)\", actual \"\(typed)\"")
         let hit = web.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@ AND elementType != %d", e.search.title,
                                   XCUIElement.ElementType.textField.rawValue)).firstMatch
