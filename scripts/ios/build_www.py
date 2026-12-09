@@ -54,6 +54,17 @@ FORBIDDEN = ["unpkg.com", "cartocdn.com", "arcgisonline.com", "staticflickr.com"
              "geograph.org.uk", "gc.zgo.at"]
 
 
+APP_PRIVACY = """<h2>Privacy</h2>
+        <p>This app makes no network requests of its own: no analytics, no advertising, no account,
+           no map tiles and no photos. It asks for your location only when you tap Near you, the locate
+           button or &ldquo;Use my location to verify finds&rdquo;, and only while you are using it. Your
+           position is used on this iPhone to sort plaques by distance and to verify finds within 100&nbsp;m;
+           it is not stored or sent anywhere. Your discoveries are saved on this iPhone and are deleted if
+           you delete the app; the backup link holds only plaque numbers and dates.</p>"""
+AZ_PARAGRAPH = """<p>Or see the <a href="blue-plaques/">full list of London blue plaques</a>, A–Z, with
+           search and a link to every plaque's page.</p>"""
+
+
 def fail(msg):
     sys.exit(f"build_www: FAIL {msg}")
 
@@ -149,6 +160,16 @@ def main(with_smoke):
     html = html.replace(credit.group(0),
                         '<span id="map-credit">This version of the app shows no map tiles. '
                         '<a href="licences.html">Open-source licences</a>.</span>')
+    # About › Privacy: the website's paragraph talks about "this browser"; in the
+    # app the facts differ (two on-device stores, deleted with the app) and the
+    # app sends nothing at all (docs/ios-privacy.md §1, Session 5 traffic runs).
+    privacy = re.search(r"<h2>Privacy</h2>\s*<p>.*?</p>", html, re.S)
+    if not privacy or "browser's local storage" not in privacy.group(0):
+        fail("About privacy paragraph not found in index.html")
+    html = html.replace(privacy.group(0), APP_PRIVACY)
+    # The A–Z directory is a static page the bundle does not hold; its link
+    # would be a dead tap in the app (app-env.js leaves it in place).
+    html = replace_once(html, AZ_PARAGRAPH, '<p>Or search any name from the map.</p>', "A–Z directory link")
     write(os.path.join(APP, "index.html"), html)
 
     if with_smoke:
@@ -175,6 +196,14 @@ def main(with_smoke):
         # its MIT notice is kept in the repo so the build needs no network.
         section("ion-ios-geolocation (IONGeolocationLib)", ION_GEO_VERSION, "MIT",
                 os.path.join(ROOT, "scripts", "ios", "licences", f"ion-ios-geolocation-{ION_GEO_VERSION}-LICENSE")),
+        # Cordova.framework (Capacitor's Cordova bridge) ships in the app and is
+        # built from @capacitor/ios/CapacitorCordova, whose Apache Cordova files
+        # carry the Apache License 2.0 header; §4(a) asks for a copy of the
+        # licence with any redistribution. Text: apache.org/licenses/LICENSE-2.0.txt
+        # (fetched 2026-12-09, SHA-256 cfc7749b…3d30).
+        section("Capacitor Cordova bridge (contains Apache Cordova code, © The Apache Software Foundation)",
+                versions["@capacitor/ios"], "Apache License 2.0",
+                os.path.join(ROOT, "scripts", "ios", "licences", "Apache-2.0.txt")),
     ])
     write(os.path.join(APP, "licences.html"), f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
