@@ -34,6 +34,9 @@ function overview(p) {
         <div class="notice-title">Nothing uncovered yet</div>
         <p>Open the map, find a plaque you have walked past — or one you have not — and collect your first discovery.</p>
         <button type="button" class="btn btn-primary" data-act="go-map">${icon('map')} Explore the map</button>
+        <button type="button" class="btn btn-ghost btn-block btn-sm" data-act="backup" style="margin-top:var(--sp-3)">
+          ${icon('refresh')} Bring a collection here
+        </button>
       </div>`;
   }
 

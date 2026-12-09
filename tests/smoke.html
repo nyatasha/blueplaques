@@ -606,6 +606,14 @@ if (lu) {
   q('#mylondon-body [data-seg="overview"]').click();
   await until(() => !!q('#mylondon-body [data-act="go-map"]') || !!q('#mylondon-body [data-act="share"]'));
   check('an empty collection has nothing to post', !q('#mylondon-body [data-act="share"]'));
+  // A newcomer who already collected elsewhere can bring that collection in.
+  const bring = q('#mylondon-body [data-act="backup"]');
+  check('an empty collection offers "Bring a collection here"', !!bring && /Bring a collection here/.test(bring.textContent));
+  bring?.click();
+  await until(() => q('#sheet-backup').classList.contains('open') && !!q('#backup-paste'), { timeout: 8000 });
+  check('…which opens the paste field', !!q('#backup-paste') && q('#sheet-backup').classList.contains('open'));
+  q('#backup-close').click();
+  await until(() => !q('#sheet-backup').classList.contains('open'), { timeout: 8000 });
 
   lu.state.plaques.filter(p => p.category === 'writers').slice(0, 6).forEach(p => lu.collect(p.id));
   await until(() => lu.progress().count === 6);

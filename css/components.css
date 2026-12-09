@@ -919,6 +919,10 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 #map-panel { display: none; }
 #nearby-body .mp-list { padding: 0; }
 #nearby-body .mp-head { padding: 0 0 var(--sp-2); }
+/* Near you without a position (app): what happened, and ways to browse. */
+#nearby-body .nearby-off { padding: var(--sp-2) 0 var(--sp-6); }
+.nearby-off-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+.nearby-off-actions .btn { margin-top: 0; }
 
 .mp-head {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -1104,10 +1108,14 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 }
 .walk-step-next svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 3px; color: var(--blue-400); }
 .walk-step-nav {
-  display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: var(--sp-2);
+  /* minmax(0, …) and wrapping labels: with large Dynamic Type (iOS app) the
+     three buttons stay on screen and grow taller instead of pushing Next off
+     the edge. At normal sizes nothing wraps, so the look is unchanged. */
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--sp-2);
   margin-top: var(--sp-4);
 }
-.walk-step-nav .btn { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center; }
+.walk-step-nav .btn { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center;
+                      white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
 .walk-step-nav .btn[disabled] { opacity: .45; }
 .walk-step-nav svg { width: 15px; height: 15px; }
 .walk-route { list-style: none; margin: 0; padding: 0; }
@@ -1123,7 +1131,7 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   font-size: var(--fs-sm); color: var(--blue); text-align: left;
 }
 .pq-walkstop-back svg { width: 15px; height: 15px; flex-shrink: 0; }
-.pq-walkstop-nav { display: flex; gap: var(--sp-2); }
+.pq-walkstop-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .pq-walkstop-nav .btn[disabled] { opacity: .45; }
 .pq-walkstop-nav svg { width: 14px; height: 14px; }
 

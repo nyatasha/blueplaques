@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@capacitor/core": "8.6.3",
+    "@capacitor/geolocation": "8.2.6",
     "@capacitor/ios": "8.6.3",
     "@capacitor/preferences": "8.0.1",
     "leaflet": "1.9.4",

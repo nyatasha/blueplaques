@@ -29,7 +29,7 @@ import { syncUnlocks, evaluate as evaluateAchievements } from './achievements.js
 import { celebrateIconic, loadIconicNotes, noteFor } from './celebrate.js';
 import { drawShareCard, toBlob, canShareImage, epithetFor } from './share-card.js';
 import { syncCompletions, hasActionableQuest, evaluate as evaluateQuests } from './quests.js';
-import { requestLocation, ensureLocation } from './location.js';
+import { requestLocation, ensureLocation, locationSupported } from './location.js';
 import { recommendNext } from './recommend.js';
 import { distanceMetres, formatDistance } from './geo.js';
 import { qs, qsa, on, esc, delegate, toast, xpBurst, announce, fmtNumber,
@@ -46,6 +46,15 @@ let booted = false;
 
 /** Where the save lives, in the words a person would use. */
 const savedHere = () => (globalThis.LU_ENV?.packaged ? 'on this device' : 'in this browser');
+
+/**
+ * The iOS app (js/app-env.js) keeps Near you on the map at all times and asks
+ * for location only when it is tapped; it shows no start-up invitation. The
+ * website keeps its invitation and shows Near you once a position is known.
+ */
+const nearYouAlways = () => !!globalThis.LU_ENV?.nearYouButton;
+const locationInviteOn = () => globalThis.LU_ENV?.locationInvite !== false;
+const inApp = () => !!globalThis.LU_ENV?.packaged;
 
 /* ── Tabs ──────────────────────────────────────────────────────────────── */
 
@@ -132,7 +141,7 @@ function refresh({ rerenderSheet = false } = {}) {
   badge.textContent = activeFilterCount();
 
   qs('#quest-dot').hidden = !hasActionableQuest();
-  qs('#nearby').hidden = !state.userPos;
+  qs('#nearby').hidden = !state.userPos && !(nearYouAlways() && locationSupported());
   renderMapPanel(visible);
 
   renderEmptyState(visible.length);
@@ -218,6 +227,66 @@ function renderMapPanel(visible) {
     // The way out to the A–Z directory, for someone who would rather scan names
     // than pan a map. A plain link: the directory is its own static page.
     + `<p class="mp-all"><a href="blue-plaques/">Full list of all ${fmtNumber(state.plaques.length)} plaques, A–Z</a></p>`;
+}
+
+/**
+ * The Near you button. With a position, the list opens at once. In the app,
+ * without one, this tap is what asks for location: a grant opens the list; a
+ * refusal, a timeout or no fix opens the same sheet with ways to browse by hand.
+ */
+async function onNearYou() {
+  if (state.userPos) { openNearby(); return; }
+  if (!nearYouAlways()) return;
+  trackEvent('near_me_used', { surface: 'button' });
+  const pos = await useLocation({ centre: true, quiet: true });
+  if (pos) openNearby();
+  else openNearbyBrowse(lastLocationFailure);
+}
+
+/** What went wrong, in words, and what still works. Location is optional. */
+function browseCopy(reason) {
+  const where = inApp() ? 'in the Settings app, under London Uncovered' : 'in your browser settings for this site';
+  if (reason === 'denied') return {
+    title: 'Location is off for London Uncovered',
+    body: `You can still find every plaque: search by name or street, follow a walk, or start with the best known below. To use Near you, turn on Location ${where}.`,
+    retry: false,
+  };
+  if (reason === 'off') return {
+    title: 'Location Services are off',
+    body: 'You can still find every plaque: search by name or street, follow a walk, or start with the best known below. To use Near you, turn on Location Services in Settings, Privacy & Security.',
+    retry: false,
+  };
+  return {
+    title: reason === 'timeout' ? 'Your location is taking too long' : "We couldn't find your location",
+    body: 'Your phone did not report a position just now. Try again in a moment, or in the open, or browse below.',
+    retry: true,
+  };
+}
+
+/** Near you without a position: manual browsing stays one tap away. */
+function openNearbyBrowse(reason) {
+  const copy = browseCopy(reason);
+  const rows = rankedRows(mapView.visiblePlaques(), { byDistance: false, limit: 12 });
+  qs('#nearby-body').innerHTML = `
+    <div class="notice nearby-off" role="status" data-reason="${esc(reason || 'unavailable')}">
+      <div class="notice-icon">${icon('locate')}</div>
+      <div class="notice-title">${esc(copy.title)}</div>
+      <p>${esc(copy.body)}</p>
+      <div class="nearby-off-actions">
+        ${copy.retry ? `<button type="button" class="btn btn-primary btn-sm" data-browse="retry">Try again</button>` : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-browse="search">Search plaques</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-browse="walks">Browse walks</button>
+      </div>
+    </div>
+    ${discoveryList(rows, { heading: 'Best known', count: rows.length, emptyText: 'Nothing matches the current filters.' })}`;
+  sheets.nearby.open('full');
+}
+
+function onBrowseAction(action) {
+  sheets.nearby.close();
+  if (action === 'retry') { state.locationStatus = 'idle'; onNearYou(); return; }
+  if (action === 'walks') { setTab('walks'); return; }
+  if (action === 'search') setTimeout(() => qs('#search').focus(), 50);
 }
 
 /**
@@ -401,28 +470,41 @@ function celebrateUnlocks() {
 
 /* ── Location ──────────────────────────────────────────────────────────── */
 
-function locationDeniedMessage() {
+function locationDeniedMessage(reason = 'denied') {
   showMessage({
     icon: 'locate',
-    title: 'Location is off',
-    body: 'Use location to find discoveries near you. You can turn it back on in your browser settings for this site.',
+    title: reason === 'off' ? 'Location Services are off' : 'Location is off',
+    body: reason === 'off'
+      ? 'Use location to find discoveries near you. Turn on Location Services in Settings, Privacy & Security.'
+      : inApp()
+        ? 'Use location to find discoveries near you. You can turn it on in the Settings app, under London Uncovered.'
+        : 'Use location to find discoveries near you. You can turn it back on in your browser settings for this site.',
     primary: { label: 'Try again', onClick: () => { state.locationStatus = 'idle'; useLocation(); } },
   });
 }
 
-async function useLocation({ centre = true, silent = false } = {}) {
+/** Why the last request failed ('denied' | 'off' | 'timeout' | 'unavailable'). */
+let lastLocationFailure = null;
+
+async function useLocation({ centre = true, silent = false, quiet = false } = {}) {
   const btn = qs('#locate');
+  const near = qs('#nearby');
   btn.classList.add('locating');
+  near.classList.add('locating');
+  near.setAttribute('aria-busy', 'true');
   try {
     const pos = await (silent ? ensureLocation() : requestLocation());
+    lastLocationFailure = null;
     mapView.setUserPosition(pos);
     if (centre) mapView.centreOnUser(pos);
     btn.dataset.active = 'true';
     refresh({ rerenderSheet: true });
     return pos;
   } catch (reason) {
+    lastLocationFailure = reason;
     btn.dataset.active = 'false';
-    if (reason === 'denied') locationDeniedMessage();
+    if (quiet) return null;
+    if (reason === 'denied' || reason === 'off') locationDeniedMessage(reason);
     else if (reason !== 'timeout') {
       showMessage({ icon: 'locate', title: "Couldn't find you",
         body: 'Your device could not provide a location just now.',
@@ -431,6 +513,8 @@ async function useLocation({ centre = true, silent = false } = {}) {
     return null;
   } finally {
     btn.classList.remove('locating');
+    near.classList.remove('locating');
+    near.removeAttribute('aria-busy');
   }
 }
 
@@ -511,6 +595,7 @@ function maybeOfferInstall() {
  * Shown once, ever. Declining is remembered, so it never nags (§21).
  */
 function maybeInviteLocation() {
+  if (!locationInviteOn()) return;      // the app asks only from Near you (decision-log #53)
   if (store.getSetting('locationInviteSeen')) return;
   if (state.userPos || state.locationStatus !== 'idle') return;
   if (!('geolocation' in navigator)) return;
@@ -1142,7 +1227,15 @@ function wire() {
     if (node.dataset.backup === 'import') { importPasted(); return; }
     copyBackupLink(node.dataset.backup);
   });
-  on(qs('#nearby'), 'click', openNearby);
+  if (nearYouAlways()) {
+    // In the app the button is the way in, so it says what it is.
+    const near = qs('#nearby');
+    near.removeAttribute('aria-label');
+    near.classList.add('map-btn-label');
+    near.insertAdjacentHTML('beforeend', '<span>Near you</span>');
+  }
+  on(qs('#nearby'), 'click', onNearYou);
+  delegate(qs('#sheet-nearby'), 'click', '[data-browse]', (_e, node) => onBrowseAction(node.dataset.browse));
   delegate(qs('#sheet-nearby'), 'click', '[data-panel-id]', (e, node) => {
     if (opensElsewhere(e)) return;
     e.preventDefault();

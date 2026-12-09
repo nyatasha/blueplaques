@@ -3,6 +3,7 @@ import Capacitor
 import WebKit
 #if DEBUG
 import Network
+import CoreLocation
 #endif
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -45,6 +46,8 @@ class AppBridgeViewController: CAPBridgeViewController {
         if let webView = webView {
             TestNetworkHook.scheduleProbe(in: webView)
             TestProgressHook.start(in: webView)
+            TestLocationHook.inject(into: webView)
+            TestLocationHook.start(in: webView)
         }
         #endif
     }
@@ -61,8 +64,8 @@ class AppBridgeViewController: CAPBridgeViewController {
 /// view exists. If the OS cannot do this (before iOS 17) the app stops rather
 /// than run unblocked.
 ///
-/// `-LUNetProbe <url,url,…>` loads each URL (an image) a few seconds after the
-/// page loads and logs whether it was reachable, so the test can show that the
+/// `-LUNetProbe <url,url,…>` loads each URL (an image) a few seconds (or
+/// `-LUNetProbeDelay` seconds) after the page loads and logs whether it was reachable, so the test can show that the
 /// block works (offline) and that the same probe gets through (online).
 /// Results go to the unified log as "LU_NET …".
 enum TestNetworkHook {
@@ -87,7 +90,10 @@ enum TestNetworkHook {
     static func scheduleProbe(in webView: WKWebView, attempt: Int = 0) {
         guard let list = UserDefaults.standard.string(forKey: "LUNetProbe"), !list.isEmpty else { return }
         let urls = list.split(separator: ",").map(String.init)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        // `-LUNetProbeDelay <s>` holds the first try back, so a traffic capture
+        // can record the app's own requests before the probe adds its three.
+        let delay = attempt == 0 ? max(1, UserDefaults.standard.double(forKey: "LUNetProbeDelay")) : 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             // Probe from the app's booted page. webView.url changes when a
             // navigation starts, before the page commits, so checking it would
             // run the probe in the blank document the web view starts with.
@@ -230,3 +236,110 @@ enum TestProgressHook {
 }
 #endif
 
+
+#if DEBUG
+/// Location hook for tests/ios/location_tests.py (Debug builds only).
+///
+/// `-LULocationLog YES` polls every 0.25 s and writes "LU_LOC …" lines to the
+/// unified log:
+///   * `auth=<status>` whenever this app's CoreLocation authorisation changes,
+///     read from a CLLocationManager the hook creates for that purpose (creating
+///     one, and reading its status, never prompts);
+///   * `js <step> <detail>` for each step js/native-location.js records
+///     (request, permission, ask, answer, locate, fix, fail, watchdog);
+///   * `pos <lat>,<lng> ±<m>` when the page first holds a position, so the run
+///     can show the injected coordinates reached the app;
+///   * `text scale=… system-body-px=… root-px=…` from js/text-size.js;
+///   * `resource <url>` for every resource the page loaded from anywhere other
+///     than the app bundle (capacitor://localhost), and `resources n=<count>`.
+///
+/// `-LULocationFault timeout|unavailable|hang` sets
+/// window.__LU_TEST_LOCATION_FAULT before any page script runs (see
+/// js/native-location.js: all three are mocked at the native call: 'timeout'
+/// and 'unavailable' return the plugin's error codes, 'hang' never answers).
+enum TestLocationHook {
+    static let manager = CLLocationManager()
+    static var lastAuth: String?
+    static var jsSeen = 0
+    static var posLogged = false
+    static var resourcesSeen = 0
+    static var lastText: String?
+
+    /// Called from capacitorDidLoad: after Capacitor has installed its own
+    /// WKUserContentController (CAPBridgeViewController replaces the one in
+    /// webViewConfiguration(for:)) and before loadWebView() starts the page.
+    static func inject(into webView: WKWebView) {
+        let configuration = webView.configuration
+        guard let fault = UserDefaults.standard.string(forKey: "LULocationFault"), !fault.isEmpty else { return }
+        guard ["timeout", "unavailable", "hang"].contains(fault) else { fatalError("LU_LOC bad -LULocationFault \(fault)") }
+        let script = WKUserScript(source: "window.__LU_TEST_LOCATION_FAULT = '\(fault)';",
+                                  injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        configuration.userContentController.addUserScript(script)
+        NSLog("LU_LOC fault=%@ injected-before-page=yes", fault)
+    }
+
+    static func authName(_ s: CLAuthorizationStatus) -> String {
+        switch s {
+        case .notDetermined: return "notDetermined"
+        case .restricted: return "restricted"
+        case .denied: return "denied"
+        case .authorizedAlways: return "authorizedAlways"
+        case .authorizedWhenInUse: return "authorizedWhenInUse"
+        @unknown default: return "unknown"
+        }
+    }
+
+    static func start(in webView: WKWebView) {
+        guard UserDefaults.standard.bool(forKey: "LULocationLog") else { return }
+        NSLog("LU_LOC hook on services=%@", CLLocationManager.locationServicesEnabled() ? "on" : "off")
+        poll(webView)
+    }
+
+    static func poll(_ webView: WKWebView) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let auth = authName(manager.authorizationStatus)
+            if auth != lastAuth {
+                lastAuth = auth
+                NSLog("LU_LOC auth=%@", auth)
+            }
+            let js = """
+            JSON.stringify({
+              log: (window.__luLocLog || []).slice(\(jsSeen)),
+              pos: (window.__lu && window.__lu.state && window.__lu.state.userPos) || null,
+              res: performance.getEntriesByType('resource').slice(\(resourcesSeen)).map(e => e.name),
+              text: 'scale=' + (document.documentElement.dataset.textScale || 'none') +
+                    ' system-body-px=' + (document.documentElement.dataset.systemBodyPx || '?') +
+                    ' root-px=' + getComputedStyle(document.documentElement).fontSize
+            })
+            """
+            webView.evaluateJavaScript(js) { raw, _ in
+                if let text = raw as? String,
+                   let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] {
+                    for row in obj["log"] as? [[String: Any]] ?? [] {
+                        jsSeen += 1
+                        NSLog("LU_LOC js %@ %@ t=%@", "\(row["ev"] ?? "?")", "\(row["detail"] ?? "")", "\(row["t"] ?? "")")
+                    }
+                    if !posLogged, let pos = obj["pos"] as? [String: Any],
+                       let lat = pos["lat"] as? Double, let lng = pos["lng"] as? Double {
+                        posLogged = true
+                        NSLog("LU_LOC pos %.6f,%.6f ±%.0f", lat, lng, pos["accuracy"] as? Double ?? -1)
+                    }
+                    if let text = obj["text"] as? String, text != lastText {
+                        lastText = text
+                        NSLog("LU_LOC text %@", text)
+                    }
+                    let res = obj["res"] as? [String] ?? []
+                    if !res.isEmpty {
+                        resourcesSeen += res.count
+                        for url in res where !url.hasPrefix("capacitor://localhost/") {
+                            NSLog("LU_LOC resource %@", url)
+                        }
+                        NSLog("LU_LOC resources n=%ld", resourcesSeen)
+                    }
+                }
+                poll(webView)
+            }
+        }
+    }
+}
+#endif

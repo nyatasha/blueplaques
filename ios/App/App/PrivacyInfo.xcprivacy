@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- London Uncovered app privacy manifest (decision-log #53; docs/ios-handoff.md Session 5).
+	     No tracking and no tracking domains. No collected data: the app sends nothing off the
+	     device (analytics off, no tiles, no photos; location used on the device only).
+	     Required-reason API: UserDefaults, used by @capacitor/preferences 8.0.1 to keep the
+	     player's own progress (CA92.1: read and write data only accessible to the app itself).
+	     Capacitor and Cordova ship their own manifests (both empty). @capacitor/geolocation and
+	     ion-ios-geolocation use CoreLocation only, which is not a required-reason API. -->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -19,6 +19,11 @@ What differs from the website, and why (docs/ios-rights.md §12–13):
   * js/app-env.js sets LU_ENV: no basemap (D-1 open), no analytics (D-4).
   * js/durable-store.js mirrors the save to native Preferences (UserDefaults),
     because iOS may reclaim a web view's localStorage (js/storage.js).
+  * js/native-location.js asks iOS for a foreground location through
+    @capacitor/geolocation, only when Near you (or another location control)
+    is tapped (decision-log #53).
+  * js/text-size.js follows the iPhone's Dynamic Type text size (rem-based type
+    scales; px spacing does not).
   * The bundled catalogue has no `photo` field: no photo is licence-cleared (D-3).
   * The static SEO pages are not bundled (they embed hotlinked photos).
 
@@ -42,6 +47,8 @@ APP = os.path.join(WWW, BASE)
 
 # Hosts the bundle must never load from. Outbound links (Wikipedia, Google
 # Maps, OpenPlaques) are allowed: Capacitor opens them outside the app.
+ION_GEO_VERSION = "3.0.0"   # must match Package.resolved (checked below)
+
 FORBIDDEN = ["unpkg.com", "cartocdn.com", "arcgisonline.com", "staticflickr.com",
              "static.flickr.com", "commons.wikimedia.org/wiki/Special:FilePath",
              "geograph.org.uk", "gc.zgo.at"]
@@ -90,6 +97,8 @@ def main(with_smoke):
     copy(os.path.join(ROOT, "manifest.json"), os.path.join(APP, "manifest.json"))
     copy(os.path.join(SHELL, "app-env.js"), os.path.join(APP, "js", "app-env.js"))
     copy(os.path.join(SHELL, "durable-store.js"), os.path.join(APP, "js", "durable-store.js"))
+    copy(os.path.join(SHELL, "native-location.js"), os.path.join(APP, "js", "native-location.js"))
+    copy(os.path.join(SHELL, "text-size.js"), os.path.join(APP, "js", "text-size.js"))
     copy(os.path.join(SHELL, "root-index.html"), os.path.join(WWW, "index.html"))
 
     # ── vendored libraries (exact versions from package-lock.json) ───────────
@@ -103,7 +112,7 @@ def main(with_smoke):
     copy(os.path.join(mc, "MIT-LICENCE.txt"), os.path.join(APP, "vendor", "leaflet.markercluster", "MIT-LICENCE.txt"))
     versions = {p: json.load(open(os.path.join(NM, *p.split("/"), "package.json")))["version"]
                 for p in ("leaflet", "leaflet.markercluster", "@capacitor/core", "@capacitor/ios",
-                          "@capacitor/preferences")}
+                          "@capacitor/preferences", "@capacitor/geolocation")}
     if versions["leaflet"] != "1.9.4" or versions["leaflet.markercluster"] != "1.5.3":
         fail(f"vendored versions differ from the website's: {versions}")
 
@@ -128,9 +137,12 @@ def main(with_smoke):
                         'src="vendor/leaflet.markercluster/leaflet.markercluster.js"', "markercluster js")
     html = replace_once(html, '<script type="module" src="js/app.js"></script>',
                         '<script src="js/app-env.js"></script>\n<script src="js/durable-store.js"></script>\n'
+                        '<script src="js/native-location.js"></script>\n'
                         '<script type="module" src="js/app.js"></script>'
                         + ('\n<script type="module" src="js/ios-smoke.js"></script>' if with_smoke else ''),
                         "app-env injection")
+    # Dynamic Type: before the stylesheets apply, so the first paint is already the right size.
+    html = replace_once(html, "</head>", '<script src="js/text-size.js"></script>\n</head>', "text-size injection")
     credit = re.search(r'<span id="map-credit">.*?</span>', html, re.S)
     if not credit:
         fail("About map credit (#map-credit) not found in index.html")
@@ -156,6 +168,13 @@ def main(with_smoke):
         section("Capacitor Core", versions["@capacitor/core"], "MIT", cap_core),
         section("Capacitor Preferences", versions["@capacitor/preferences"], "MIT",
                 os.path.join(NM, "@capacitor", "preferences", "LICENSE")),
+        section("Capacitor Geolocation", versions["@capacitor/geolocation"], "MIT",
+                os.path.join(NM, "@capacitor", "geolocation", "LICENSE")),
+        # Native dependency of the Geolocation plugin, fetched by Swift Package
+        # Manager (ios/App/App.xcodeproj Package.resolved pins the revision);
+        # its MIT notice is kept in the repo so the build needs no network.
+        section("ion-ios-geolocation (IONGeolocationLib)", ION_GEO_VERSION, "MIT",
+                os.path.join(ROOT, "scripts", "ios", "licences", f"ion-ios-geolocation-{ION_GEO_VERSION}-LICENSE")),
     ])
     write(os.path.join(APP, "licences.html"), f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
@@ -203,6 +222,13 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
             for host in hosts:
                 if host in text:
                     problems.append(f"{os.path.relpath(p, WWW)} mentions {host}")
+    resolved = os.path.join(ROOT, "ios", "App", "App.xcodeproj", "project.xcworkspace", "xcshareddata",
+                            "swiftpm", "Package.resolved")
+    if os.path.exists(resolved):
+        pins = {p["identity"]: p["state"].get("version") for p in json.load(open(resolved))["pins"]}
+        if pins.get("ion-ios-geolocation") not in (None, ION_GEO_VERSION):
+            problems.append(f"licences.html names ion-ios-geolocation {ION_GEO_VERSION}, "
+                            f"Package.resolved pins {pins['ion-ios-geolocation']}")
     if not with_smoke and os.path.exists(os.path.join(APP, "js", "ios-smoke.js")):
         problems.append("release bundle contains the smoke driver")
     if problems:

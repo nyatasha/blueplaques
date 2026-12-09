@@ -43,6 +43,9 @@ final class LUUITests: XCTestCase {
         if let probe = env["LU_NET_PROBE"], !probe.isEmpty { args += ["-LUNetProbe", probe] }
         if env["LU_PROGRESS_DUMP"] == "1" { args += ["-LUProgressDump", "YES"] }
         if let id = env["LU_PROGRESS_COLLECT"], !id.isEmpty { args += ["-LUProgressCollect", id] }
+        if env["LU_LOCATION_LOG"] == "1" { args += ["-LULocationLog", "YES"] }
+        if let fault = env["LU_LOCATION_FAULT"], !fault.isEmpty { args += ["-LULocationFault", fault] }
+        if let delay = env["LU_NET_PROBE_DELAY"], !delay.isEmpty { args += ["-LUNetProbeDelay", delay] }
         app.launchArguments = args
         print("LU_UI launch \(Self.bundleID) args=\(args)")
         app.launch()

@@ -8,13 +8,17 @@
  *      basemap: 'none'   no tiles until the map provider is decided (rights D-1, §13)
  *      analytics: false  no GoatCounter until a privacy policy exists (rights D-4)
  *      packaged: 'ios'   no "Add to Home Screen" offer inside an app
+ *      nearYouButton: true   Near you is always on the map; tapping it is what
+ *                            asks for location (js/app.js onNearYou)
+ *      locationInvite: false no location invitation at start-up (decision-log #53)
  *
  * 2. The bundle holds only the app shell, not the static SEO pages, which
  *    embed hotlinked photos (rights §7). The app's own links to those pages are
  *    turned into the deep links the app already understands, so a tap never
  *    lands on a missing file.
  */
-window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'none', analytics: false });
+window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'none', analytics: false,
+  nearYouButton: true, locationInvite: false });
 
 (function () {
   // Mirrors CATEGORIES in js/config.js: page segment "writers-literature" → app slug "writers".

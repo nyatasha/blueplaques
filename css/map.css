@@ -254,6 +254,15 @@
 .map-btn:active { transform: scale(.94); }
 .map-btn svg { width: 21px; height: 21px; }
 .map-btn[data-active="true"] { color: #1A73E8; }
+/* The app's Near you button carries its name (js/app.js, LU_ENV.nearYouButton). */
+#map-actions { align-items: flex-end; }
+.map-btn.map-btn-label {
+  width: auto; min-width: 46px; height: auto; min-height: 46px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm); font-weight: 650; color: var(--ink-800);
+}
 .map-btn.locating svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
