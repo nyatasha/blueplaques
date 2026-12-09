@@ -165,7 +165,10 @@
   flex: 1; min-width: 0;
   border: 0; outline: none; background: none;
   padding: 0 var(--sp-2);
-  font-size: var(--fs-base);
+  /* 16px, not --fs-base (15px): iOS zooms the page into any focused field
+     smaller than 16px and leaves it zoomed, which pushed the tab bar off its
+     touch targets in the app (Session 4 device tests). */
+  font-size: 16px;
 }
 #search::placeholder { color: var(--ink-400); }
 #search::-webkit-search-cancel-button { display: none; }

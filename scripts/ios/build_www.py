@@ -17,6 +17,8 @@ What differs from the website, and why (docs/ios-rights.md §12–13):
   * Leaflet 1.9.4 and markercluster 1.5.3 come from node_modules (pinned in
     package-lock.json) instead of unpkg, so the app loads no remote code.
   * js/app-env.js sets LU_ENV: no basemap (D-1 open), no analytics (D-4).
+  * js/durable-store.js mirrors the save to native Preferences (UserDefaults),
+    because iOS may reclaim a web view's localStorage (js/storage.js).
   * The bundled catalogue has no `photo` field: no photo is licence-cleared (D-3).
   * The static SEO pages are not bundled (they embed hotlinked photos).
 
@@ -87,6 +89,7 @@ def main(with_smoke):
     shutil.copytree(os.path.join(ROOT, "assets", "app-icons"), os.path.join(APP, "assets", "app-icons"))
     copy(os.path.join(ROOT, "manifest.json"), os.path.join(APP, "manifest.json"))
     copy(os.path.join(SHELL, "app-env.js"), os.path.join(APP, "js", "app-env.js"))
+    copy(os.path.join(SHELL, "durable-store.js"), os.path.join(APP, "js", "durable-store.js"))
     copy(os.path.join(SHELL, "root-index.html"), os.path.join(WWW, "index.html"))
 
     # ── vendored libraries (exact versions from package-lock.json) ───────────
@@ -99,7 +102,8 @@ def main(with_smoke):
         copy(os.path.join(mc, "dist", name), os.path.join(APP, "vendor", "leaflet.markercluster", name))
     copy(os.path.join(mc, "MIT-LICENCE.txt"), os.path.join(APP, "vendor", "leaflet.markercluster", "MIT-LICENCE.txt"))
     versions = {p: json.load(open(os.path.join(NM, *p.split("/"), "package.json")))["version"]
-                for p in ("leaflet", "leaflet.markercluster", "@capacitor/core", "@capacitor/ios")}
+                for p in ("leaflet", "leaflet.markercluster", "@capacitor/core", "@capacitor/ios",
+                          "@capacitor/preferences")}
     if versions["leaflet"] != "1.9.4" or versions["leaflet.markercluster"] != "1.5.3":
         fail(f"vendored versions differ from the website's: {versions}")
 
@@ -123,7 +127,8 @@ def main(with_smoke):
     html = replace_once(html, 'src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"',
                         'src="vendor/leaflet.markercluster/leaflet.markercluster.js"', "markercluster js")
     html = replace_once(html, '<script type="module" src="js/app.js"></script>',
-                        '<script src="js/app-env.js"></script>\n<script type="module" src="js/app.js"></script>'
+                        '<script src="js/app-env.js"></script>\n<script src="js/durable-store.js"></script>\n'
+                        '<script type="module" src="js/app.js"></script>'
                         + ('\n<script type="module" src="js/ios-smoke.js"></script>' if with_smoke else ''),
                         "app-env injection")
     credit = re.search(r'<span id="map-credit">.*?</span>', html, re.S)
@@ -149,6 +154,8 @@ def main(with_smoke):
                 os.path.join(mc, "MIT-LICENCE.txt")),
         section("Capacitor iOS", versions["@capacitor/ios"], "MIT", cap_ios),
         section("Capacitor Core", versions["@capacitor/core"], "MIT", cap_core),
+        section("Capacitor Preferences", versions["@capacitor/preferences"], "MIT",
+                os.path.join(NM, "@capacitor", "preferences", "LICENSE")),
     ])
     write(os.path.join(APP, "licences.html"), f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">

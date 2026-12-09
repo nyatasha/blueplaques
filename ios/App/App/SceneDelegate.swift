@@ -42,7 +42,10 @@ class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         #if DEBUG
-        if let webView = webView { TestNetworkHook.scheduleProbe(in: webView) }
+        if let webView = webView {
+            TestNetworkHook.scheduleProbe(in: webView)
+            TestProgressHook.start(in: webView)
+        }
         #endif
     }
 }
@@ -150,3 +153,80 @@ enum TestNetworkHook {
     }
 }
 #endif
+
+#if DEBUG
+/// Progress hook for tests/ios/progress_tests.py (Debug builds only).
+///
+/// `-LUProgressDump YES` polls the page every 0.25 s for `__lu.snapshot()` (the
+/// same derived values the screens show: ids, XP, level, achievements, quests)
+/// and `__lu.storage()` (which copy of the save was used, durable writes), and
+/// appends each change as one JSON line to Library/Caches/LUTest/progress.jsonl
+/// in the app container, where the runner reads it. Nothing is changed.
+///
+/// `-LUProgressCollect <id>` asks the page, once it is ready, to collect that
+/// plaque through the app's own collect path (`__lu.collect`), so the runner
+/// can try a duplicate discovery and see that it is refused.
+enum TestProgressHook {
+    static let launchID = UUID().uuidString
+    static var last: String?
+    static var collectDone = false
+
+    static var file: URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("LUTest", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("progress.jsonl")
+    }
+
+    static func append(_ object: [String: Any]) {
+        var row = object
+        row["t"] = ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "UTC")!,
+                                               formatOptions: [.withInternetDateTime, .withFractionalSeconds])
+        row["launch"] = launchID
+        guard var data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]) else { return }
+        data.append(0x0A)
+        if let handle = try? FileHandle(forWritingTo: file) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: file)
+        }
+    }
+
+    static func start(in webView: WKWebView) {
+        guard UserDefaults.standard.bool(forKey: "LUProgressDump") else { return }
+        let info = Bundle.main.infoDictionary ?? [:]
+        append(["event": "launch",
+                "version": info["CFBundleShortVersionString"] as? String ?? "?",
+                "build": info["CFBundleVersion"] as? String ?? "?"])
+        NSLog("LU_PROGRESS hook on, file=%@", file.path)
+        poll(webView)
+    }
+
+    static func poll(_ webView: WKWebView) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let js = "(window.__lu && window.__lu.snapshot) ? JSON.stringify({snap: __lu.snapshot(), storage: __lu.storage()}) : null"
+            webView.evaluateJavaScript(js) { raw, _ in
+                if let text = raw as? String {
+                    if text != last {
+                        last = text
+                        let parsed = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) ?? text
+                        append(["event": "state", "data": parsed])
+                    }
+                    if !collectDone, let id = UserDefaults.standard.string(forKey: "LUProgressCollect"), !id.isEmpty {
+                        collectDone = true
+                        let call = "__lu.collect(\(String(data: try! JSONSerialization.data(withJSONObject: [id]), encoding: .utf8)!)[0]); 'called'"
+                        webView.evaluateJavaScript(call) { value, error in
+                            append(["event": "collect-attempt", "id": id,
+                                    "result": "\(value ?? "nil")", "error": error.map { "\($0)" } ?? ""])
+                        }
+                    }
+                }
+                poll(webView)
+            }
+        }
+    }
+}
+#endif
+

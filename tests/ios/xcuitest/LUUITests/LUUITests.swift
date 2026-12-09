@@ -41,6 +41,8 @@ final class LUUITests: XCTestCase {
         var args: [String] = []
         if let proxy = env["LU_BLOCK_PROXY"], !proxy.isEmpty { args += ["-LUBlockNetworkVia", proxy] }
         if let probe = env["LU_NET_PROBE"], !probe.isEmpty { args += ["-LUNetProbe", probe] }
+        if env["LU_PROGRESS_DUMP"] == "1" { args += ["-LUProgressDump", "YES"] }
+        if let id = env["LU_PROGRESS_COLLECT"], !id.isEmpty { args += ["-LUProgressCollect", id] }
         app.launchArguments = args
         print("LU_UI launch \(Self.bundleID) args=\(args)")
         app.launch()
@@ -130,11 +132,12 @@ final class LUUITests: XCTestCase {
         // A fresh install shows the location invitation over the tab bar a
         // moment after boot (js/app.js maybeInviteLocation). Wait for it, and
         // dismiss it as a person would; go on once the tab bar has been
-        // usable for 3 s with no invitation.
+        // usable for 6 s with no invitation (it appears 4.2 s after the map
+        // lands, later than that on a slow, freshly created device).
         let notNow = labelled(web.buttons, "==", "Not now")
         let until = Date().addingTimeInterval(45)
         var clear = 0
-        while Date() < until && clear < 12 {
+        while Date() < until && clear < 24 {
             if notNow.exists {
                 tapSettled(notNow)
                 let gone = Date().addingTimeInterval(5)
@@ -276,4 +279,302 @@ final class LUUITests: XCTestCase {
         shot(app, "offline-5-search-result")
         check("offline walk and search test", failures == 0, "failures=\(failures)")
     }
+
+    // MARK: progress (Session 4): discoveries, persistence, import, upgrade
+    //
+    // Run by tests/ios/progress_tests.py, one test per app launch, in the
+    // order it chooses. The runner reads the numbers from the Debug progress
+    // hook's file and the stores in the app container; these tests make the
+    // taps a person would make and read what the screens say.
+
+    struct Find: Decodable { let query: String; let title: String; let id: String }
+    struct ProgressExpect: Decodable {
+        let first: Find
+        let seed: [Find]
+        let link: String
+        let malformed: [Malformed]
+        let rapidTaps: Int
+        struct Malformed: Decodable { let input: String; let error: String }
+    }
+
+    func progressExpect() throws -> ProgressExpect {
+        let raw = try XCTUnwrap(env["LU_PROGRESS"], "LU_PROGRESS not set")
+        return try JSONDecoder().decode(ProgressExpect.self, from: Data(raw.utf8))
+    }
+
+    /// Types into an empty field and checks it arrived. On a freshly created,
+    /// slow simulator the first keystrokes can go nowhere (the field's value
+    /// stays the placeholder), so it retries, as a person would tap again.
+    @discardableResult
+    func typeInto(_ field: XCUIElement, _ text: String, _ what: String) -> Bool {
+        for attempt in 1...4 {
+            tapSettled(field)
+            usleep(500_000)
+            field.typeText(text)
+            usleep(300_000)
+            let value = (field.value as? String) ?? ""
+            if value == text { return true }
+            print("LU_UI info \(what): typed attempt \(attempt) gave \"\(value.prefix(60))\"")
+            if !value.isEmpty && value != field.placeholderValue {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count + 2))
+            }
+        }
+        return false
+    }
+
+    /// Search → suggestion → expanded sheet for that plaque.
+    func openBySearch(_ app: XCUIApplication, _ web: XCUIElement, _ f: Find) {
+        let field = web.searchFields.firstMatch.exists ? web.searchFields.firstMatch : web.textFields.firstMatch
+        check("search field", field.waitForExistence(timeout: 10))
+        tapSettled(field)
+        let clear = labelled(web.buttons, "==", "Clear search")
+        if let v = field.value as? String, !v.isEmpty, v != field.placeholderValue, clear.exists, clear.isHittable { clear.tap() }
+        check("typed \(f.query)", typeInto(field, f.query, "search"))
+        let hit = web.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND elementType != %d", f.title,
+                                  XCUIElement.ElementType.textField.rawValue)).firstMatch
+        check("search offers \(f.title)", hit.waitForExistence(timeout: 15))
+        tapSettled(hit)
+        let peek = labelled(web.buttons, "==", "Expand details for \(f.title)")
+        check("sheet opens \(f.title)", peek.waitForExistence(timeout: 20))
+        dismissInvite(web)
+        settle(peek)
+    }
+
+    /// The location invitation can still arrive late; answer it as a person would.
+    func dismissInvite(_ web: XCUIElement) {
+        let notNow = labelled(web.buttons, "==", "Not now")
+        if notNow.exists && notNow.isHittable {
+            tapSettled(notNow)
+            let gone = Date().addingTimeInterval(5)
+            while notNow.exists && Date() < gone { usleep(250_000) }
+            print("LU_UI info late location invitation dismissed")
+        }
+    }
+
+    /// The sheet's action button, expanding the sheet only if it is not reachable.
+    func actionButton(_ web: XCUIElement, _ f: Find, _ query: XCUIElement) -> XCUIElement {
+        _ = query.waitForExistence(timeout: 15)
+        dismissInvite(web)
+        if query.exists && !query.isHittable {
+            let peek = labelled(web.buttons, "==", "Expand details for \(f.title)")
+            if peek.exists && peek.isHittable { tapSettled(peek) }
+        }
+        settle(query)
+        return query
+    }
+
+    /// The text just before a label, e.g. the number above "discoveries found".
+    func readBefore(_ label: String, in web: XCUIElement) -> String? {
+        let all = labels(web).filter { $0.0 == .staticText && !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard let i = all.firstIndex(where: { $0.1 == label }), i > 0 else { return nil }
+        return all[i - 1].1
+    }
+
+    /// My London overview: what the person sees as their totals. Reports a
+    /// number only when the screen really shows My London: either the totals
+    /// or the empty-collection invitation. A tap that did not take (a sheet
+    /// still closing) is retried.
+    func readMyLondon(_ app: XCUIApplication, _ web: XCUIElement, _ shotName: String) {
+        let found = labelled(web.staticTexts, "==", "discoveries found")
+        let empty = labelled(web.staticTexts, "BEGINSWITH", "Open the map, find a plaque")
+        var shown = false
+        for attempt in 1...3 {
+            // Attempt 2 uses the header counter, which also opens My London:
+            // builds before Session 4 zoom the page after a search (15px
+            // search field), and the zoomed tab bar can miss a tap.
+            tapSettled(attempt == 2 ? labelled(web.buttons, "==", "Your discoveries — open My London")
+                                    : labelled(web.buttons, "==", "My London"))
+            let until = Date().addingTimeInterval(8)
+            while Date() < until && !(found.exists || empty.exists) { usleep(250_000) }
+            if found.exists || empty.exists { shown = true; break }
+            print("LU_UI info My London not on screen after tap \(attempt)")
+        }
+        if !shown {
+            check("My London on screen", false)
+        } else if found.exists {
+            let count = readBefore("discoveries found", in: web) ?? "nil"
+            let xp = labelled(web.staticTexts, "ENDSWITH", " XP").label
+            let level = labelled(web.staticTexts, "BEGINSWITH", "Explorer · Level").label
+            print("LU_UI read count=\(count) xp=\(xp.replacingOccurrences(of: " XP", with: "")) level=\(level)")
+        } else {
+            print("LU_UI read count=0 xp=0 (empty state shown)")
+        }
+        shot(app, shotName)
+    }
+
+    /// First discovery, then a burst of taps on the same spot, then the app is
+    /// killed at once: no time for anything to settle.
+    func testP1FirstDiscoveryRapidTaps() throws {
+        let e = try progressExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        openBySearch(app, web, e.first)
+        let collect = actionButton(web, e.first, labelled(web.buttons, "==", "Mark as seen"))
+        check("Mark as seen offered for \(e.first.title)", collect.exists && collect.isHittable, "frame=\(collect.frame)")
+        shot(app, "p1-1-before-first-tap")
+        // A fixed screen point: after the first tap the button is re-rendered
+        // as "Found", so an element-anchored coordinate would have no anchor.
+        let f = collect.frame
+        let point = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY))
+        let t0 = Date()
+        for _ in 0..<e.rapidTaps { point.tap() }
+        let burst = Date().timeIntervalSince(t0)
+        print("LU_UI info \(e.rapidTaps) taps at \(f) in \(String(format: "%.2f", burst)) s")
+        app.terminate()
+        let kill = Date().timeIntervalSince(t0)
+        print("LU_UI info app terminated \(String(format: "%.2f", kill)) s after the first tap")
+        check("burst then terminate", app.state == .notRunning, "state=\(app.state.rawValue)")
+    }
+
+    /// After relaunch: the find is there once, the sheet offers no second
+    /// collect, and tapping the disabled button changes nothing.
+    func testP2RelaunchDuplicate() throws {
+        let e = try progressExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        readMyLondon(app, web, "p2-1-mylondon-after-relaunch")
+        tapSettled(labelled(web.buttons, "==", "Map"))
+        openBySearch(app, web, e.first)
+        let found = actionButton(web, e.first, web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Found")).firstMatch)
+        check("sheet shows Found for \(e.first.title)", found.exists, found.exists ? found.label : "missing")
+        check("Found is disabled", found.exists && !found.isEnabled)
+        check("no second Mark as seen", !labelled(web.buttons, "==", "Mark as seen").exists)
+        if found.exists {
+            let f = found.frame
+            let point = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY))
+            for _ in 0..<e.rapidTaps { point.tap() }
+        }
+        shot(app, "p2-2-found-sheet")
+        sleep(3)                                  // let the progress hook see any change
+        check("relaunch and duplicate test", failures == 0, "failures=\(failures)")
+    }
+
+    func openBackupSheet(_ app: XCUIApplication, _ web: XCUIElement) -> XCUIElement {
+        tapSettled(labelled(web.buttons, "==", "My London"))
+        let move = labelled(web.buttons, "CONTAINS", "Move to another browser")
+        check("Move to another browser", move.waitForExistence(timeout: 15))
+        scrollIntoView(app, move)
+        tapSettled(move)
+        let field = web.textViews.matching(NSPredicate(format: "label == %@", "Backup link to add")).firstMatch
+        let any = field.exists ? field : web.descendants(matching: .textView).element(boundBy: web.descendants(matching: .textView).count > 1 ? 1 : 0)
+        check("paste field", any.waitForExistence(timeout: 15), any.exists ? any.label : "missing")
+        scrollIntoView(app, any)
+        return any
+    }
+
+    func pasteAndAdd(_ web: XCUIElement, _ field: XCUIElement, _ text: String) {
+        check("entered \(text.prefix(40))", typeInto(field, text, "paste field"))
+        let add = labelled(web.buttons, "==", "Add from link")
+        scrollIntoView(XCUIApplication(bundleIdentifier: Self.bundleID), add)
+        tapSettled(add)
+    }
+
+    /// Closes the backup sheet the way a person would (it asks once, because
+    /// the backup link was not copied) and opens it again with an empty field.
+    func reopenBackupSheet(_ app: XCUIApplication, _ web: XCUIElement) -> XCUIElement {
+        let close = web.buttons.matching(NSPredicate(format: "label == %@", "Close")).allElementsBoundByIndex.first { $0.isHittable }
+        close?.tap()
+        let anyway = labelled(web.buttons, "==", "Close anyway")
+        if anyway.waitForExistence(timeout: 4) {
+            scrollIntoView(app, anyway)
+            tapSettled(anyway)
+        }
+        usleep(800_000)
+        return openBackupSheet(app, web)
+    }
+
+    /// Imports the website's backup link: confirm, then read the toast and totals.
+    func importOnce(_ shotPrefix: String, expectAdded: String) throws {
+        let e = try progressExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        let field = openBackupSheet(app, web)
+        pasteAndAdd(web, field, e.link)
+        let restore = labelled(web.buttons, "BEGINSWITH", "Restore my")
+        check("restore offered", restore.waitForExistence(timeout: 15), restore.exists ? restore.label : "missing")
+        shot(app, "\(shotPrefix)-1-confirm")
+        tapSettled(restore)
+        let toast = labelled(web.staticTexts, "==", expectAdded)
+        check("toast says \(expectAdded)", toast.waitForExistence(timeout: 10))
+        shot(app, "\(shotPrefix)-2-restored")
+        sleep(1)
+        readMyLondon(app, web, "\(shotPrefix)-3-mylondon")
+        sleep(2)
+        check("import \(shotPrefix)", failures == 0, "failures=\(failures)")
+    }
+
+    func testP3ImportWebExport() throws { try importOnce("p3", expectAdded: "3 discoveries added") }
+    func testP4RepeatImport() throws { try importOnce("p4", expectAdded: "Already up to date") }
+
+    /// Malformed pastes against the populated profile: each is refused with a
+    /// message, and nothing is offered or saved.
+    func testP5Malformed() throws {
+        let e = try progressExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        var field = openBackupSheet(app, web)
+        for (i, m) in e.malformed.enumerated() {
+            if i > 0 { field = reopenBackupSheet(app, web) }
+            pasteAndAdd(web, field, m.input)
+            let error = labelled(web.staticTexts, "==", m.error)
+            check("refused \(m.input.prefix(40))", error.waitForExistence(timeout: 8), m.error)
+            check("no restore offered", !labelled(web.buttons, "BEGINSWITH", "Restore my").exists)
+            if i == 0 || i == e.malformed.count - 1 { shot(app, "p5-\(i + 1)-refused") }
+        }
+        let close = labelled(web.buttons, "==", "Close anyway")
+        tapSettled(web.buttons.matching(NSPredicate(format: "label == %@", "Close")).allElementsBoundByIndex.first { $0.isHittable } ?? labelled(web.buttons, "==", "Close"))
+        if close.waitForExistence(timeout: 3) { tapSettled(close) }
+        readMyLondon(app, web, "p5-9-mylondon-after-malformed")
+        sleep(2)
+        check("malformed input test", failures == 0, "failures=\(failures)")
+    }
+
+    /// Plain launch: boot, read My London, give the hook time to record.
+    func testLaunchRead() throws {
+        let app = launch()
+        let web = waitBoot(app)
+        readMyLondon(app, web, "\(env["LU_SHOT"] ?? "launch")-mylondon")
+        sleep(3)
+        check("launch and read", failures == 0, "failures=\(failures)")
+    }
+
+    /// Closes the plaque sheet and waits until it has gone, retrying the tap.
+    func closePlaqueSheet(_ web: XCUIElement, _ f: Find) {
+        let peek = labelled(web.buttons, "==", "Expand details for \(f.title)")
+        for attempt in 1...3 {
+            let closes = web.buttons.matching(NSPredicate(format: "label == %@", "Close")).allElementsBoundByIndex
+                .filter { $0.exists && $0.isHittable }
+            // The plaque sheet's own close button sits in its header, lowest on screen.
+            guard let close = closes.max(by: { $0.frame.minY < $1.frame.minY }) else { break }
+            tapSettled(close)
+            let until = Date().addingTimeInterval(5)
+            while (peek.exists && peek.isHittable) && Date() < until { usleep(250_000) }
+            if !(peek.exists && peek.isHittable) { return }
+            print("LU_UI info plaque sheet still open after close tap \(attempt)")
+        }
+    }
+
+    /// Old build (before the durable store): make finds the way a person would.
+    func testU1SeedFinds() throws {
+        let e = try progressExpect()
+        let app = launch()
+        let web = waitBoot(app)
+        for f in e.seed {
+            tapSettled(labelled(web.buttons, "==", "Map"))
+            openBySearch(app, web, f)
+            let collect = actionButton(web, f, labelled(web.buttons, "==", "Mark as seen"))
+            check("Mark as seen offered for \(f.title)", collect.exists)
+            tapSettled(collect)
+            let cel = labelled(web.buttons, "==", "Added to my London")
+            if cel.waitForExistence(timeout: 4) { tapSettled(cel) }
+            let found = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Found")).firstMatch
+            check("\(f.title) collected", found.waitForExistence(timeout: 10))
+            closePlaqueSheet(web, f)
+        }
+        readMyLondon(app, web, "u1-mylondon-old-build")
+        sleep(5)                                   // a person would not kill the app the same second
+        check("seed finds on the old build", failures == 0, "failures=\(failures)")
+    }
 }
+

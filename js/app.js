@@ -10,7 +10,8 @@
 import { CATEGORY_BY_SLUG, VERIFY_RADIUS_M, VERIFY_ANYWHERE_PARAM, VERIFY_ANYWHERE_VALUE, MILESTONES,
          LOCATION_INVITE_DELAY_MS, PLAQUE_PARAM, WALK_PARAM,
          CATEGORY_PARAM } from './config.js';
-import { backupUrl, pendingRestore, clearRestoreFromUrl, COMFORTABLE_URL_LENGTH } from './backup.js';
+import { backupUrl, pendingRestore, clearRestoreFromUrl, parseBackupInput,
+         COMFORTABLE_URL_LENGTH } from './backup.js';
 import { loadPlaques } from './data.js';
 import * as store from './state.js';
 import { state } from './state.js';
@@ -24,16 +25,16 @@ import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-scree
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
          walkProgress, walkProblems, stopIndex } from './walks.js';
 import { initMyLondon, renderMyLondon, showSegment } from './mylondon.js';
-import { syncUnlocks } from './achievements.js';
+import { syncUnlocks, evaluate as evaluateAchievements } from './achievements.js';
 import { celebrateIconic, loadIconicNotes, noteFor } from './celebrate.js';
 import { drawShareCard, toBlob, canShareImage, epithetFor } from './share-card.js';
-import { syncCompletions, hasActionableQuest } from './quests.js';
+import { syncCompletions, hasActionableQuest, evaluate as evaluateQuests } from './quests.js';
 import { requestLocation, ensureLocation } from './location.js';
 import { recommendNext } from './recommend.js';
 import { distanceMetres, formatDistance } from './geo.js';
 import { qs, qsa, on, esc, delegate, toast, xpBurst, announce, fmtNumber,
          plaqueRow, opensElsewhere } from './ui.js';
-import { storageAvailable } from './storage.js';
+import { storageAvailable, durableStatus, flushDurable } from './storage.js';
 import { isCollected } from './state.js';
 import { icon } from './icons.js';
 import { initAnalytics, trackEvent, recordedEvents } from './analytics.js';
@@ -42,6 +43,9 @@ import { watchForInstallPrompt, shouldOfferInstall, markOffered, canPromptDirect
 
 let sheets = {};
 let booted = false;
+
+/** Where the save lives, in the words a person would use. */
+const savedHere = () => (globalThis.LU_ENV?.packaged ? 'on this device' : 'in this browser');
 
 /* ── Tabs ──────────────────────────────────────────────────────────────── */
 
@@ -704,7 +708,8 @@ function openBackup() {
         <div class="notice-icon">${icon('bookmark')}</div>
         <div class="notice-title">Nothing to move yet</div>
         <p>Collect a discovery first, then come back for a link that carries your London to another browser.</p>
-      </div>`;
+      </div>
+      ${importBlock()}`;
     sheets.backup.open('full');
     return;
   }
@@ -726,8 +731,58 @@ function openBackup() {
       <strong>Keep it to yourself</strong> — anyone with this link can load your collection.
       Nothing is uploaded: the whole thing travels inside the link.
       ${long ? '<br><br>It is a long link, so send it somewhere that will not shorten it — email or notes rather than a chat app.' : ''}
-    </p>`;
+    </p>
+    ${importBlock()}`;
   sheets.backup.open('full');
+}
+
+/**
+ * The other direction: paste a backup link made by the website (or by another
+ * copy of the app). In the iOS app this is the only way in, because a link
+ * opened on the phone goes to Safari, not to the app.
+ */
+function importBlock() {
+  return `
+    <div class="backup-import">
+      <h3 class="backup-import-title">Bring a collection here</h3>
+      <p class="backup-note">Paste a backup link from London Uncovered on the web or another device.
+        Its discoveries are added to what is saved ${savedHere()} — nothing is replaced.</p>
+      <label class="sr-only" for="backup-paste">Backup link to add</label>
+      <textarea class="backup-link" id="backup-paste" rows="3" autocapitalize="off" autocomplete="off"
+                autocorrect="off" spellcheck="false" placeholder="https://…#restore=lu1-…"></textarea>
+      <p class="backup-paste-error" id="backup-paste-error" role="alert" hidden></p>
+      <div class="pq-actions">
+        <button type="button" class="btn btn-secondary" data-backup="import">Add from link</button>
+      </div>
+    </div>`;
+}
+
+const IMPORT_ERRORS = {
+  empty: 'Paste a backup link first.',
+  'not-a-backup': "That doesn't look like a London Uncovered backup link.",
+  damaged: 'This link looks incomplete or damaged. Copy the whole link again and paste it here.',
+  unknown: 'None of the discoveries in this link are on this map.',
+};
+
+/** Validates the paste. Nothing is saved until the person confirms the restore. */
+function importPasted() {
+  const field = qs('#backup-paste');
+  const error = qs('#backup-paste-error');
+  const parsed = parseBackupInput(field?.value || '');
+  const known = parsed.ok ? parsed.entries.filter(e => state.byId.has(e.id)) : [];
+  const reason = !parsed.ok ? parsed.reason : known.length ? null : 'unknown';
+  if (reason) {
+    error.textContent = IMPORT_ERRORS[reason];
+    error.hidden = false;
+    field?.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  error.textContent = '';
+  error.hidden = true;
+  field?.removeAttribute('aria-invalid');
+  backupLinkCopied = true;          // leaving to import, not walking away from a link
+  sheets.backup.close();
+  offerRestore({ entries: known });
 }
 
 async function copyBackupLink(mode) {
@@ -783,7 +838,7 @@ function offerRestore(restore) {
     icon: 'bookmark',
     title: 'Continue your collection',
     body: `This link carries ${count} ${count === 1 ? 'discovery' : 'discoveries'}. `
-        + `They will be added to whatever is already saved in this browser — nothing is replaced.`,
+        + `They will be added to whatever is already saved ${savedHere()} — nothing is replaced.`,
     primary: {
       label: `Restore my ${count} ${count === 1 ? 'discovery' : 'discoveries'}`,
       onClick: () => applyRestore(restore),
@@ -806,7 +861,7 @@ function applyRestore(restore) {
     title: result.added
       ? `${result.added} ${result.added === 1 ? 'discovery' : 'discoveries'} added`
       : 'Already up to date',
-    desc: `${result.total} discoveries in this browser`,
+    desc: `${result.total} discoveries ${savedHere()}`,
     iconName: 'check',
     gold: false,
   });
@@ -1084,6 +1139,7 @@ function wire() {
   });
   delegate(qs('#sheet-backup'), 'click', '[data-backup]', (_e, node) => {
     if (node.dataset.backup === 'dismiss') { backupLinkCopied = true; sheets.backup.close(); return; }
+    if (node.dataset.backup === 'import') { importPasted(); return; }
     copyBackupLink(node.dataset.backup);
   });
   on(qs('#nearby'), 'click', openNearby);
@@ -1105,7 +1161,11 @@ function wire() {
 
   on(window, 'resize', () => mapView.invalidateSize());
   on(document, 'keydown', e => {
-    if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+    // "/" jumps to search, except while typing in a field: the backup sheet's
+    // paste box is a textarea, and a link is full of slashes.
+    const el = e.target;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    if (e.key === '/' && !typing) {
       e.preventDefault(); qs('#search').focus();
     }
   });
@@ -1114,6 +1174,15 @@ function wire() {
 async function boot() {
   if (booted) return;
   booted = true;
+  // iOS app: adopt the native durable copy of the save before anything reads
+  // progress (js/storage.js). The website has no LU_DURABLE and skips this.
+  if (window.LU_DURABLE) {
+    try {
+      await store.useDurableStore(window.LU_DURABLE);
+    } catch (err) {
+      console.warn('[London Uncovered] durable store unavailable', err);
+    }
+  }
   // Derived from the progress already in localStorage, so the return-visit
   // metric needs no tracking identifier and no extra storage.
   initAnalytics({ returning: Object.keys(state.saved.collected).length > 0 });
@@ -1167,6 +1236,29 @@ async function boot() {
     map: () => mapView.getMap(),
     verifyAnywhere: setVerifyAnywhere,
     backupUrl: () => backupUrl(state.saved),
+    snapshot,
+    storage: durableStatus,
+    flush: flushDurable,
+  };
+}
+
+/**
+ * Everything a test compares about progress, from the same rules the screens
+ * use: the facts saved, the derived totals, and which achievements and quests
+ * are earned (derived) and dated (saved).
+ */
+function snapshot() {
+  const p = store.progress();
+  const ids = Object.keys(state.saved.collected).sort((a, b) => a - b);
+  return {
+    ids,
+    collected: Object.fromEntries(ids.map(id => [id, state.saved.collected[id]])),
+    count: p.count, total: p.total, xp: p.xp, level: p.level,
+    verified: p.verified, iconic: p.iconic, famous: p.famous,
+    achievements: evaluateAchievements().filter(a => a.unlocked).map(a => a.id).sort(),
+    quests: evaluateQuests().filter(q => q.done).map(q => q.id).sort(),
+    achievementDates: { ...state.saved.unlockedAchievements },
+    questDates: { ...state.saved.completedQuests },
   };
 }
 

@@ -871,6 +871,24 @@
 }
 .backup-note strong { color: var(--ink-600); font-weight: 600; }
 
+/* Paste a backup link in. */
+.backup-import {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--ink-100);
+}
+.backup-import-title { font-size: var(--fs-base); font-weight: 600; color: var(--ink-800, inherit); }
+.backup-import .backup-note { margin-top: var(--sp-2); }
+/* 16px: iOS zooms the page into any smaller field it focuses. */
+.backup-import .backup-link { font-size: 16px; color: var(--ink-800, var(--ink-600)); margin-bottom: var(--sp-2); }
+.backup-import .backup-link[aria-invalid="true"] { border-color: var(--red-600, #b3261e); }
+.backup-paste-error {
+  font-size: var(--fs-sm);
+  color: var(--red-700, #8c1d18);
+  line-height: 1.5;
+  margin: 0 0 var(--sp-3);
+}
+
 /* ── Empty map state (PRD §61) — a card, never a modal ─────────────────── */
 
 #map-empty {

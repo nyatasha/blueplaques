@@ -45,6 +45,16 @@ else
 fi
 
 echo
+echo "── ios progress suite (durable save, paste import) ──────────"
+if [ -x "$JSC" ]; then
+  progress_out="$( cd tests && "$JSC" --module-file=ios/progress.test.mjs 2>&1 )"
+  echo "$progress_out" | grep -E '^(PROGRESS|  FAIL)|Exception|Error' || true
+  echo "$progress_out" | grep -q '^PROGRESS PASS' || status=1
+else
+  echo "SKIP  JavaScriptCore not found at $JSC"
+fi
+
+echo
 echo "── walks data suite ─────────────────────────────────────────"
 python3 scripts/validate_walks.py || status=1
 python3 scripts/validate_walks.py --self-test || status=1

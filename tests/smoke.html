@@ -891,6 +891,52 @@ if (lu) {
           !win2.location.hash.includes('restore'), win2.location.hash);
     check('the restore was recorded for analytics',
           lu2.events().some(e => e.path === 'backup/restored'));
+
+    // Pasting a link in (the only way into the iOS app, available here too).
+    lu2.reset();
+    lu2.collect(backupIds[0]);
+    await until(() => lu2.progress().count === 1);
+    const before = JSON.stringify(lu2.state.saved.collected);
+    doc2.querySelector('.tab[data-tab="mylondon"]').click();
+    await until(() => !doc2.querySelector('#screen-mylondon').hidden);
+    doc2.querySelector('#mylondon-body [data-seg="overview"]')?.click();
+    await until(() => !!doc2.querySelector('#mylondon-body [data-act="backup"]'));
+    doc2.querySelector('#mylondon-body [data-act="backup"]').click();
+    await until(() => !!doc2.querySelector('#backup-paste'));
+    check('the backup sheet offers a paste field', !!doc2.querySelector('#backup-paste'));
+    const paste = async text => {
+      doc2.querySelector('#backup-paste').value = text;
+      doc2.querySelector('[data-backup="import"]').click();
+      await new Promise(r => setTimeout(r, 120));
+      const err = doc2.querySelector('#backup-paste-error');
+      return err && !err.hidden ? err.textContent : '';
+    };
+    {
+      // Typing "/" in the paste box must type a slash, not jump to search.
+      const box = doc2.querySelector('#backup-paste');
+      box.focus();
+      const ev = new win2.KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      box.dispatchEvent(ev);
+      check('"/" typed in the paste box is not taken by the search shortcut',
+            !ev.defaultPrevented && doc2.activeElement !== doc2.querySelector('#search'),
+            `prevented=${ev.defaultPrevented} active=${doc2.activeElement?.id || doc2.activeElement?.tagName}`);
+    }
+    // iOS zooms into focused fields under 16px and stays zoomed.
+    for (const sel of ['#search', '#backup-paste']) {
+      const px = parseFloat(win2.getComputedStyle(doc2.querySelector(sel)).fontSize);
+      check(`${sel} is at least 16px (no iOS focus zoom)`, px >= 16, `${px}px`);
+    }
+    check('a cut-short link is refused', /incomplete or damaged/.test(await paste(url.slice(0, -2))));
+    check('text that is not a link is refused', /doesn't look like/.test(await paste('hello')));
+    check('…and the error is announced', doc2.querySelector('#backup-paste-error').getAttribute('role') === 'alert');
+    eq('refused pastes change nothing', JSON.stringify(lu2.state.saved.collected), before);
+    check('…and offer no restore', !doc2.querySelector('#sheet-message').classList.contains('open'));
+    eq('a good paste is not refused', await paste(url), '');
+    await until(() => doc2.querySelector('#sheet-message').classList.contains('open'), { timeout: 3000 });
+    check('a good paste offers the restore', /Restore my 3 discoveries/.test(doc2.querySelector('#message-body').textContent));
+    doc2.querySelector('#message-body [data-msg="primary"]').click();
+    await until(() => lu2.progress().count === 3, { timeout: 8000 });
+    eq('the pasted link merges in', lu2.progress().count, 3);
     lu2.reset();
   }
 

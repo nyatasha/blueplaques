@@ -117,8 +117,10 @@ function overview(p) {
       ${icon('bookmark')} Add to Home Screen
     </button>
     <p class="backup-note" style="text-align:center">
-      Saved in this browser only. Adding London Uncovered to your Home Screen —
-      or taking a backup link — keeps your collection safe.
+      ${globalThis.LU_ENV?.packaged
+        ? 'Saved on this device. A backup link moves your collection to another device or browser.'
+        : `Saved in this browser only. Adding London Uncovered to your Home Screen —
+      or taking a backup link — keeps your collection safe.`}
     </p>`;
 }
 

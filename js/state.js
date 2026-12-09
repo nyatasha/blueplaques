@@ -53,6 +53,18 @@ export function setDataset({ plaques, byId, byCategory, places }) {
 
 function persist() { storage.save(state.saved); }
 
+/**
+ * Packaged app only: installs the native durable store and adopts whichever
+ * copy of the save is newest (js/storage.js useDurable). Must run before
+ * anything reads progress. The website never calls it.
+ */
+export async function useDurableStore(backend) {
+  const { save, source } = await storage.useDurable(backend);
+  state.saved = save;
+  invalidate();
+  return source;
+}
+
 /* ── Collection ─────────────────────────────────────────────────────────── */
 
 export const isCollected = id => Object.hasOwn(state.saved.collected, id);
