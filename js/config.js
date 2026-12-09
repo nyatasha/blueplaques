@@ -13,6 +13,14 @@ export const SCHEMA_VERSION = 1;
 export const VERIFY_RADIUS_M = 100;
 
 /**
+ * Metres. The map moves to the person's position only when a plaque is at
+ * least this close. Farther away (another city, App Review in California) the
+ * map stays on the plaques: there is nothing to show where they are, and the
+ * iOS app draws no map tiles, so the screen would be empty.
+ */
+export const CENTRE_ON_USER_MAX_M = 25000;
+
+/**
  * ── TEST OVERRIDE ────────────────────────────────────────────────────────
  * Verified collection normally requires standing within VERIFY_RADIUS_M of the
  * plaque, which makes that path awkward to exercise from a desk. Loading the

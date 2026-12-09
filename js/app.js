@@ -7,7 +7,7 @@
  * another module's DOM.
  */
 
-import { CATEGORY_BY_SLUG, VERIFY_RADIUS_M, VERIFY_ANYWHERE_PARAM, VERIFY_ANYWHERE_VALUE, MILESTONES,
+import { CATEGORY_BY_SLUG, VERIFY_RADIUS_M, CENTRE_ON_USER_MAX_M, VERIFY_ANYWHERE_PARAM, VERIFY_ANYWHERE_VALUE, MILESTONES,
          LOCATION_INVITE_DELAY_MS, PLAQUE_PARAM, WALK_PARAM,
          CATEGORY_PARAM } from './config.js';
 import { backupUrl, pendingRestore, clearRestoreFromUrl, parseBackupInput,
@@ -225,8 +225,9 @@ function renderMapPanel(visible) {
     emptyText: 'Nothing matches the current filters.',
   })
     // The way out to the A–Z directory, for someone who would rather scan names
-    // than pan a map. A plain link: the directory is its own static page.
-    + `<p class="mp-all"><a href="blue-plaques/">Full list of all ${fmtNumber(state.plaques.length)} plaques, A–Z</a></p>`;
+    // than pan a map. A plain link: the directory is its own static page, which
+    // the iOS bundle does not hold, so the app leaves the link out.
+    + (inApp() ? '' : `<p class="mp-all"><a href="blue-plaques/">Full list of all ${fmtNumber(state.plaques.length)} plaques, A–Z</a></p>`);
 }
 
 /**
@@ -496,7 +497,16 @@ async function useLocation({ centre = true, silent = false, quiet = false } = {}
     const pos = await (silent ? ensureLocation() : requestLocation());
     lastLocationFailure = null;
     mapView.setUserPosition(pos);
-    if (centre) mapView.centreOnUser(pos);
+    if (centre) {
+      const nearest = Math.min(...state.plaques.map(p => distanceMetres(pos, p)));
+      if (nearest <= CENTRE_ON_USER_MAX_M) mapView.centreOnUser(pos);
+      else {
+        toast({ eyebrow: 'Far from the plaques', gold: false, iconName: 'locate',
+          title: `The nearest plaque is ${formatDistance(nearest)} away`,
+          desc: 'The map stays on London. Search, walks and Near you still work.' });
+        announce(`The nearest plaque is ${formatDistance(nearest)} away. The map stays on London.`);
+      }
+    }
     btn.dataset.active = 'true';
     refresh({ rerenderSheet: true });
     return pos;

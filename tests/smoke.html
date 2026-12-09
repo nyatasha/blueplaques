@@ -464,6 +464,40 @@ if (lu) {
             !JSON.stringify(lu.events()).includes(String(lu.state.userPos.lat).slice(0, 7)));
       check('no coordinates written to storage',
             !String(win.localStorage.getItem('londonUncovered:v0')).includes(String(lu.state.userPos.lat).slice(0, 7)));
+
+      // Far from every plaque (App Review in Cupertino): the locate button must
+      // not fly the map to an empty place; it says how far the plaques are.
+      // Then the real fix is restored for the groups below.
+      const geo = win.navigator.geolocation;
+      const realGet = geo.getCurrentPosition;
+      const home = { ...lu.state.userPos };
+      const fake = (lat, lng) => ok => setTimeout(() => ok({ coords: { latitude: lat, longitude: lng, accuracy: 10 },
+                                                                 timestamp: Date.now() }), 10);
+      q('.tab[data-tab="map"]').click();
+      // Nothing open that could pull the map back to a plaque of its own.
+      if (q('#sheet-plaque').classList.contains('open')) {
+        q('#plaque-close').click();
+        await until(() => !q('#sheet-plaque').classList.contains('open'));
+      }
+      await sleep(400);
+      geo.getCurrentPosition = fake(37.3349, -122.0090);
+      q('#locate').click();
+      await until(() => Math.abs(lu.state.userPos.lat - 37.3349) < 0.001, { timeout: 8000 });
+      await sleep(600);
+      const c = lu.map().getCenter();
+      check('far away: the map stays on London', c.lat > 51.2 && c.lat < 51.8 && c.lng > -0.6 && c.lng < 0.4,
+            `centre ${c.lat.toFixed(3)},${c.lng.toFixed(3)}`);
+      check('far away: says how far the nearest plaque is',
+            /The nearest plaque is [\d,.]+ ?km away/.test(q('#toasts').textContent), q('#toasts').textContent.trim().slice(0, 80));
+      geo.getCurrentPosition = fake(home.lat, home.lng);
+      q('#locate').click();
+      await until(() => Math.abs(lu.state.userPos.lat - home.lat) < 1e-6, { timeout: 8000 });
+      await sleep(600);
+      const back = lu.map().getCenter();
+      check('in London: the locate button still centres on the person',
+            Math.abs(back.lat - home.lat) < 0.01 && Math.abs(back.lng - home.lng) < 0.01,
+            `centre ${back.lat.toFixed(4)},${back.lng.toFixed(4)} vs ${home.lat.toFixed(4)},${home.lng.toFixed(4)}`);
+      geo.getCurrentPosition = realGet;
     }
   }
 
