@@ -53,6 +53,40 @@ extension LUUITests {
         return (count, xp)
     }
 
+    /// Search → the suggestion row → the plaque's sheet. Clears the field on
+    /// every try and waits for the keystrokes to land before judging (a new
+    /// simulator delivers them late), and taps the wide suggestion row, not a
+    /// map pin with the same name (Session 6 first run: both went wrong).
+    func relOpen(_ app: XCUIApplication, _ web: XCUIElement, _ query: String, _ title: String) {
+        let field = web.searchFields.firstMatch.exists ? web.searchFields.firstMatch : web.textFields.firstMatch
+        check("search field", field.waitForExistence(timeout: 10))
+        var typed = ""
+        for attempt in 1...4 {
+            let clear = labelled(web.buttons, "==", "Clear search")
+            if clear.exists && clear.isHittable { clear.tap(); usleep(400_000) }
+            tapSettled(field)
+            usleep(500_000)
+            field.typeText(query)
+            var last = "", stableSince = Date()
+            let until = Date().addingTimeInterval(8)
+            repeat {
+                typed = (field.value as? String) ?? ""
+                if typed != last { last = typed; stableSince = Date() }
+                if typed == query { break }
+                usleep(250_000)
+            } while Date() < until && Date().timeIntervalSince(stableSince) < 1.5
+            if typed == query { break }
+            print("LU_UI info search attempt \(attempt) settled on \"\(typed)\"")
+        }
+        check("typed \(query)", typed == query, "actual \"\(typed)\"")
+        let hit = suggestion(web, title)
+        check("search offers \(title) (suggestion row)", hit != nil, hit.map { "\($0.label) \(frameText($0.frame))" } ?? "none hittable")
+        if let hit { tapSettled(hit) }
+        let peek = labelled(web.buttons, "==", "Expand details for \(title)")
+        check("sheet opens \(title)", peek.waitForExistence(timeout: 20))
+        settle(peek)
+    }
+
     func testR1FirstWalkAndDiscovery() throws {
         let e = try relExpect()
         mark("launch")
@@ -63,7 +97,7 @@ extension LUUITests {
         shot(app, "R1-1-launch")
 
         // Search → plaque. No position yet, so the rules allow only "Mark as seen".
-        openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+        relOpen(app, web, e.first.query, e.first.title)
         tapSettled(labelled(web.buttons, "==", "Expand details for \(e.first.title)"))
         _ = labelled(web.staticTexts, "==", e.first.address).waitForExistence(timeout: 10)
         let addr = readAfter("Address", in: web)
@@ -166,7 +200,7 @@ extension LUUITests {
         check("after relaunch: count", count == String(e.count), "expected \(e.count), actual \(count)")
         check("after relaunch: XP", xp == "\(e.xp) XP", "expected \"\(e.xp) XP\", actual \"\(xp)\"")
         tapSettled(labelled(web.buttons, "==", "Map"))
-        openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+        relOpen(app, web, e.first.query, e.first.title)
         let found = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
                                  labelled(web.buttons, "CONTAINS", "Found · verified"))
         check("after relaunch: \(e.first.title) Found · verified", found.exists)
@@ -183,7 +217,7 @@ extension LUUITests {
         let web = waitBoot(app)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         for (label, op) in [("Wikipedia", "=="), ("Directions", "CONTAINS")] {
-            openBySearch(app, web, Find(query: e.first.query, title: e.first.title, id: e.first.id))
+            relOpen(app, web, e.first.query, e.first.title)
             let link = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
                                     labelled(web.links, op, label))
             check("\(label) link in the sheet", link.exists && link.isHittable)
@@ -246,6 +280,11 @@ extension LUUITests {
         let near = nearYouButton(web)
         check("Near you on the map", near.waitForExistence(timeout: 20))
         tapSettled(near)
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 5) {
+            print("LU_UI info location not yet granted on this device: answering the alert")
+            answer(alert, "Allow While Using App")
+        }
         let note = labelled(web.staticTexts, "BEGINSWITH", "The nearest plaque is")
         check("says how far the nearest plaque is", note.waitForExistence(timeout: 20), note.exists ? note.label : "missing")
         let heading = labelled(web.staticTexts, "==[c]", "Closest still to find")
