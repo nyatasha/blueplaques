@@ -79,7 +79,19 @@ extension LUUITests {
             print("LU_UI info search attempt \(attempt) settled on \"\(typed)\"")
         }
         check("typed \(query)", typed == query, "actual \"\(typed)\"")
-        let hit = suggestion(web, title)
+        // A suggestion row is wide and one row high. After a find, the pin is
+        // labelled "<name>, found" and its frame can be 121 × 555 pt (Session 6
+        // rerun), which suggestion()'s width test alone lets through.
+        let rows = web.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", title,
+                                  XCUIElement.ElementType.textField.rawValue))
+        var hit: XCUIElement?
+        let by = Date().addingTimeInterval(15)
+        repeat {
+            hit = rows.allElementsBoundByIndex.first { $0.exists && $0.frame.width > 200 && $0.frame.height < 120
+                                                       && !$0.label.hasSuffix(", found") && $0.isHittable }
+            if hit == nil { usleep(300_000) }
+        } while hit == nil && Date() < by
         check("search offers \(title) (suggestion row)", hit != nil, hit.map { "\($0.label) \(frameText($0.frame))" } ?? "none hittable")
         if let hit { tapSettled(hit) }
         let peek = labelled(web.buttons, "==", "Expand details for \(title)")
