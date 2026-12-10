@@ -5,7 +5,13 @@
  *
  * 1. LU_ENV switches the app's packaged-build options (read in js/config.js,
  *    js/analytics.js and js/install.js):
- *      basemap: 'none'   no tiles until the map provider is decided (rights D-1, §13)
+ *      basemap: 'pmtiles'  the bundled offline Greater London street map
+ *                          (js/config.js PMTILES_BASEMAP; owner decision D-1,
+ *                          2026-12-10; rights §15). Drawn on the device from
+ *                          basemap/london.pmtiles: no tiles from any server
+ *      mapFirstSheet: true a plaque's collapsed card shows its address, and a
+ *                          walk stop opens collapsed with its controls, so the
+ *                          streets around it stay in view (js/plaque-sheet.js)
  *      analytics: false  no GoatCounter until a privacy policy exists (rights D-4)
  *      packaged: 'ios'   no "Add to Home Screen" offer inside an app
  *      nearYouButton: true   Near you is always on the map; tapping it is what
@@ -17,8 +23,8 @@
  *    turned into the deep links the app already understands, so a tap never
  *    lands on a missing file.
  */
-window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'none', analytics: false,
-  nearYouButton: true, locationInvite: false });
+window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'pmtiles', analytics: false,
+  nearYouButton: true, locationInvite: false, mapFirstSheet: true });
 
 (function () {
   // Mirrors CATEGORIES in js/config.js: page segment "writers-literature" → app slug "writers".

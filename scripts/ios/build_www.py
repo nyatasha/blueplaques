@@ -11,12 +11,20 @@ as it does on https://nyatasha.github.io/blueplaques/:
     www/index.html                 fallback redirect → blueplaques/index.html
     www/blueplaques/index.html     app shell (Capacitor server.appStartPath)
     www/blueplaques/{css,js,data,assets/app-icons,vendor}/
-    www/blueplaques/licences.html  open-source notices
+    www/blueplaques/basemap/london.pmtiles  offline Greater London street map
+    www/blueplaques/basemap/{README.txt,ODbL-1.0.txt}  its licence notice
+    www/blueplaques/licences.html  map data notice and open-source notices
 
 What differs from the website, and why (docs/ios-rights.md §12–13):
   * Leaflet 1.9.4 and markercluster 1.5.3 come from node_modules (pinned in
     package-lock.json) instead of unpkg, so the app loads no remote code.
-  * js/app-env.js sets LU_ENV: no basemap (D-1 open), no analytics (D-4).
+  * js/app-env.js sets LU_ENV: the bundled street map (D-1, 2026-12-10), no
+    analytics (D-4), map-first plaque cards.
+  * The street map is the file pinned by scripts/ios/basemap.lock.json (a
+    Greater London extract of the official Protomaps build, OpenStreetMap data,
+    ODbL), drawn by the vendored protomaps-leaflet 5.1.0, which is loaded as a
+    plain script before the app. The build fails if either file's SHA-256
+    differs from the pinned one. Notices: docs/ios-rights.md §15.
   * js/durable-store.js mirrors the save to native Preferences (UserDefaults),
     because iOS may reclaim a web view's localStorage (js/storage.js).
   * js/native-location.js asks iOS for a foreground location through
@@ -51,12 +59,33 @@ ION_GEO_VERSION = "3.0.0"   # must match Package.resolved (checked below)
 
 FORBIDDEN = ["unpkg.com", "cartocdn.com", "arcgisonline.com", "staticflickr.com",
              "static.flickr.com", "commons.wikimedia.org/wiki/Special:FilePath",
-             "geograph.org.uk", "gc.zgo.at"]
+             "geograph.org.uk", "gc.zgo.at",
+             # hosted tiles, styles, fonts and glyphs: the map must need none
+             "build.protomaps.com", "api.protomaps.com", "tile.openstreetmap.org",
+             "fonts.googleapis.com", "fonts.gstatic.com", "protomaps.github.io"]
+
+RENDERER = os.path.join(ROOT, "vendor", "protomaps-leaflet")
+RENDERER_SHA256 = "26af014f7b1af308ec120b791cff76657bb9c3383633b52033e6edf9e5e4cdb5"   # npm protomaps-leaflet@5.1.0 dist
+BASEMAP_LOCK = os.path.join(ROOT, "scripts", "ios", "basemap.lock.json")
+# Packages inlined in the renderer build: (name, version, licence, file in vendor/protomaps-leaflet/licences)
+RENDERER_PARTS = [
+    ("pmtiles", "3.2.1", "BSD 3-Clause", "pmtiles-3.2.1-LICENSE"),
+    ("@protomaps/basemaps", "5.0.0", "BSD 3-Clause (code), CC0 1.0 (visual design), MIT (Mapzen/Tilezen schema)",
+     "protomaps-basemaps-5.0.0-LICENSE.md"),
+    ("@mapbox/point-geometry", "1.1.0", "ISC", "mapbox-point-geometry-1.1.0-LICENSE"),
+    ("@mapbox/vector-tile", "2.0.3", "BSD 3-Clause", "mapbox-vector-tile-2.0.3-LICENSE"),
+    ("pbf", "4.0.1", "BSD 3-Clause", "pbf-4.0.1-LICENSE"),
+    ("rbush", "3.0.1", "MIT", "rbush-3.0.1-LICENSE"),
+    ("quickselect", "2.0.0", "ISC", "quickselect-2.0.0-LICENSE"),
+    ("potpack", "1.0.2", "ISC", "potpack-1.0.2-LICENSE"),
+    ("color2k", "2.0.3", "MIT", "color2k-2.0.3-LICENSE"),
+    ("fflate", "0.8.2", "MIT", "fflate-0.8.2-LICENSE"),
+]
 
 
 APP_PRIVACY = """<h2>Privacy</h2>
         <p>This app makes no network requests of its own: no analytics, no advertising, no account,
-           no map tiles and no photos. It asks for your location only when you tap Near you, the locate
+           no photos, and no map tiles &mdash; the street map is stored inside the app. It asks for your location only when you tap Near you, the locate
            button or &ldquo;Use my location to verify finds&rdquo;, and only while you are using it. Your
            position is used on this iPhone to sort plaques by distance and to verify finds within 100&nbsp;m;
            it is not stored or sent anywhere. Your discoveries are saved on this iPhone and are deleted if
@@ -96,6 +125,43 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def basemap_readme(lock, public_url):
+    src, ex = lock["source"], lock["extract"]
+    copy_line = (f"A copy of this exact file is available free of charge at:\n  {public_url}\n"
+                 if public_url else
+                 "A public download of this exact file has not been published yet (see docs/ios-rights.md §15).\n")
+    return f"""london.pmtiles: offline street map of Greater London used by the London Uncovered app
+
+Map data (c) OpenStreetMap contributors. https://www.openstreetmap.org/copyright
+Contains information from OpenStreetMap, which is made available here under the
+Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+The licence text is in ODbL-1.0.txt in this folder. Low-zoom land and water
+outlines include Natural Earth data (public domain). The file is offered under
+ODbL 1.0; nothing in the app's terms restricts the rights ODbL gives you in it.
+
+Source: the official Protomaps Basemap daily build {src['build']} (basemap
+version {src['basemap_version']}, OpenStreetMap data to {src['osm_replication_time']}),
+{src['url']}
+(planet file BLAKE3 {src['planet_b3sum']}).
+Protomaps describes this build as an ODbL Produced Work of OpenStreetMap.
+
+How this file was made (the only change to the source: a regional cut, unmodified tiles):
+  {ex['install']}
+  {ex['command']}
+bbox (W,S,E,N) {lock['bbox']}, zooms {lock['zoom'][0]}-{lock['zoom'][1]}, {lock['tiles']} tiles,
+{lock['bytes']} bytes, SHA-256 {lock['sha256']}.
+The app restyles the map when it draws it (colours only); the file is unchanged.
+{copy_line}"""
+
+
 def main(with_smoke):
     if not os.path.isdir(os.path.join(NM, "leaflet")):
         fail("node_modules missing: run `npm ci` first")
@@ -127,6 +193,25 @@ def main(with_smoke):
     if versions["leaflet"] != "1.9.4" or versions["leaflet.markercluster"] != "1.5.3":
         fail(f"vendored versions differ from the website's: {versions}")
 
+    # ── offline street map: renderer + the pinned London extract ─────────────
+    if sha256(os.path.join(RENDERER, "protomaps-leaflet.js")) != RENDERER_SHA256:
+        fail("vendor/protomaps-leaflet/protomaps-leaflet.js is not the pinned 5.1.0 build")
+    for name in ("protomaps-leaflet.js", "LICENSE"):
+        copy(os.path.join(RENDERER, name), os.path.join(APP, "vendor", "protomaps-leaflet", name))
+    for _, _, _, lic in RENDERER_PARTS:
+        copy(os.path.join(RENDERER, "licences", lic), os.path.join(APP, "vendor", "protomaps-leaflet", "licences", lic))
+    lock = json.load(open(BASEMAP_LOCK))
+    src_map = os.path.join(ROOT, "basemap", lock["file"])
+    if not os.path.exists(src_map):
+        fail(f"basemap/{lock['file']} missing: run scripts/ios/extract_basemap.sh (needs go-pmtiles {lock['extract']['tool_version']})")
+    got = sha256(src_map)
+    if got != lock["sha256"]:
+        fail(f"basemap/{lock['file']} sha256 {got} differs from scripts/ios/basemap.lock.json {lock['sha256']}")
+    copy(src_map, os.path.join(APP, "basemap", "london.pmtiles"))
+    public_url = lock.get("public_copy_url")
+    write(os.path.join(APP, "basemap", "README.txt"), basemap_readme(lock, public_url))
+    copy(os.path.join(ROOT, "scripts", "ios", "licences", "ODbL-1.0.txt"), os.path.join(APP, "basemap", "ODbL-1.0.txt"))
+
     # ── catalogue: photo URLs removed (D-3) ──────────────────────────────────
     with open(os.path.join(ROOT, "data", "plaques.geojson"), encoding="utf-8") as f:
         geo = json.load(f)
@@ -147,6 +232,7 @@ def main(with_smoke):
     html = replace_once(html, 'src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"',
                         'src="vendor/leaflet.markercluster/leaflet.markercluster.js"', "markercluster js")
     html = replace_once(html, '<script type="module" src="js/app.js"></script>',
+                        '<script src="vendor/protomaps-leaflet/protomaps-leaflet.js"></script>\n'
                         '<script src="js/app-env.js"></script>\n<script src="js/durable-store.js"></script>\n'
                         '<script src="js/native-location.js"></script>\n'
                         '<script type="module" src="js/app.js"></script>'
@@ -158,8 +244,11 @@ def main(with_smoke):
     if not credit:
         fail("About map credit (#map-credit) not found in index.html")
     html = html.replace(credit.group(0),
-                        '<span id="map-credit">This version of the app shows no map tiles. '
-                        '<a href="licences.html">Open-source licences</a>.</span>')
+                        '<span id="map-credit">Street map &copy; <a href="https://www.openstreetmap.org/copyright" '
+                        'target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database '
+                        'License (ODbL) 1.0, from a <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> '
+                        'build, stored in the app so it works offline. '
+                        '<a href="licences.html">Map data and open-source licences</a>.</span>')
     # About › Privacy: the website's paragraph talks about "this browser"; in the
     # app the facts differ (two on-device stores, deleted with the app) and the
     # app sends nothing at all (docs/ios-privacy.md §1, Session 5 traffic runs).
@@ -204,18 +293,54 @@ def main(with_smoke):
         section("Capacitor Cordova bridge (contains Apache Cordova code, © The Apache Software Foundation)",
                 versions["@capacitor/ios"], "Apache License 2.0",
                 os.path.join(ROOT, "scripts", "ios", "licences", "Apache-2.0.txt")),
+        # The street-map renderer and the packages its build inlines.
+        section("protomaps-leaflet (draws the street map)", "5.1.0", "BSD 3-Clause",
+                os.path.join(RENDERER, "LICENSE")),
+        *[section(f"{name} (inside protomaps-leaflet)", ver, lic, os.path.join(RENDERER, "licences", f))
+          for name, ver, lic, f in RENDERER_PARTS],
     ])
+    src = lock["source"]
+    copy_offer = (f'<p>A copy of this exact map file is available free of charge at '
+                  f'<a href="{esc(public_url)}" target="_blank" rel="noopener">{esc(public_url)}</a>.</p>'
+                  if public_url else "")
+    map_data = f"""<h2 id="map-data">Map data</h2>
+<p>Street map &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap
+contributors</a>. Contains information from
+<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, which is made
+available here under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank"
+rel="noopener">Open Database License (ODbL) 1.0</a>. The full licence text is below, so it can be read offline.</p>
+<p>The map is a Greater London cut of the official
+<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> basemap build {esc(src["build"])}
+(basemap {esc(src["basemap_version"])}, OpenStreetMap data to {esc(src["osm_replication_time"][:10])}), stored inside this
+app as one file (basemap/london.pmtiles, {lock["bytes"] / 1e6:.1f}&nbsp;MB). It was made with
+<code>pmtiles extract</code> ({esc(lock["extract"]["tool"])} {esc(lock["extract"]["tool_version"])}, area
+{esc(lock["bbox"])}, zooms {lock["zoom"][0]}&ndash;{lock["zoom"][1]}); the map data itself is not changed. The app
+chooses its own colours when it draws the map, starting from the Protomaps &ldquo;light&rdquo; style (visual design
+released under CC0 1.0). Low-zoom land and water outlines include
+<a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> data (public domain).
+The map file is offered under ODbL 1.0, and nothing in this app&rsquo;s terms limits the rights that licence gives
+you in it.</p>
+{copy_offer}
+<p>The plaques drawn on the map are not OpenStreetMap data: they come from OpenPlaques (below). Walk descriptions,
+notes and the app itself are London Uncovered&rsquo;s own.</p>
+<details><summary>Open Database License (ODbL) 1.0, full text</summary>
+<pre>{esc(read(os.path.join(ROOT, "scripts", "ios", "licences", "ODbL-1.0.txt")))}</pre></details>"""
     write(os.path.join(APP, "licences.html"), f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open-source licences — London Uncovered</title>
+<title>Map data and open-source licences — London Uncovered</title>
 <style>body{{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 32px;color:#14202B}}
 pre{{white-space:pre-wrap;font-size:12px;background:#F2F4F7;padding:12px;border-radius:8px}}h2{{font-size:17px;margin-top:28px}}
+summary{{font-weight:600;padding:8px 0;color:#1456A0}}code{{font-size:13px}}
 a{{color:#1456A0}}</style></head><body>
 <p><a href="index.html">← Back to the app</a></p>
-<h1>Open-source licences</h1>
+<h1>Map data and open-source licences</h1>
+{map_data}
+<h2>Plaque data</h2>
 <p>Plaque data: <a href="https://openplaques.org">OpenPlaques</a>, released under the
 Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is required; we give it anyway.</p>
+<h2>Software</h2>
+<p>The map is drawn with Leaflet and protomaps-leaflet, whose notices follow with those of the other software in this app.</p>
 {body}
 </body></html>
 """)
@@ -263,10 +388,14 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
     if problems:
         fail("; ".join(problems))
 
+    if not public_url:
+        print("build_www: WARNING scripts/ios/basemap.lock.json public_copy_url is not set: this bundle is for the "
+              "owner's own devices, not for TestFlight testers or the App Store (docs/ios-rights.md §15)")
     digest = hashlib.sha256(read(os.path.join(APP, "data", "plaques.geojson")).encode()).hexdigest()[:12]
     print(f"build_www: OK  {files} files, {total / 1e6:.2f} MB  base=/{BASE}/  "
           f"plaques={len(geo['features'])} photos_stripped={stripped} geojson_sha256={digest}  "
-          f"smoke_driver={'yes' if with_smoke else 'no'}  [{walk_summary}]  "
+          f"smoke_driver={'yes' if with_smoke else 'no'}  basemap={lock['file']} sha256={lock['sha256'][:12]}  "
+          f"[{walk_summary}]  "
           + " ".join(f"{k}@{v}" for k, v in versions.items()))
 
 

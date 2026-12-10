@@ -43,6 +43,9 @@ function photoBlock(plaque, kind) {
             loading="lazy" decoding="async" onerror="this.remove()">`;
 }
 
+/** iOS app with the bundled street map: walk stops open collapsed over the map. */
+export const mapFirstSheet = () => !!globalThis.LU_ENV?.mapFirstSheet;
+
 function metaLine(plaque, distance) {
   const bits = [];
   if (plaque.roles) bits.push(esc(plaque.roles.replace(/^\w/, c => c.toUpperCase())));
@@ -203,8 +206,13 @@ export function renderPlaqueSheet(id = currentId) {
   const distance = distanceTo(plaque);
   const isTarget = state.targetId === plaque.id;
 
+  // iOS app with its street map (LU_ENV.mapFirstSheet): the collapsed card
+  // already says where the plaque is and carries the walk controls, so a stop
+  // can open collapsed with the streets around it still in view.
+  const mapFirst = mapFirstSheet();
   qs('#plaque-body').innerHTML = `
     ${targetFlag(plaque)}
+    ${mapFirst ? walkStopBlock(plaque) : ''}
 
     <button type="button" class="pq-peek" data-act="expand" aria-label="Expand details for ${esc(plaque.title)}">
       ${photoBlock(plaque, 'thumb')}
@@ -214,9 +222,10 @@ export function renderPlaqueSheet(id = currentId) {
         ${isCollected(plaque.id) ? `<span class="badge badge-found">${icon('check')} Found</span>` : ''}
       </span>
     </button>
+    ${mapFirst && plaque.address ? `<p class="pq-peek-addr">${esc(plaque.address)}</p>` : ''}
 
     <div class="pq-expanded">
-      ${walkStopBlock(plaque)}
+      ${mapFirst ? '' : walkStopBlock(plaque)}
       ${photoBlock(plaque, 'hero')}
       <h2 class="pq-name" style="font-size:var(--fs-lg);margin-bottom:var(--sp-1)">${esc(plaque.title)}</h2>
       ${plaque.dates ? `<p style="color:var(--ink-400);font-size:var(--fs-sm);margin-bottom:var(--sp-3)">${esc(plaque.dates)}</p>` : ''}

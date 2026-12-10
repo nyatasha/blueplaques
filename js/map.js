@@ -7,6 +7,7 @@
  */
 
 import { MAP_START, LABEL_MIN_ZOOM, DISTANCE_FILTERS, activeBasemap } from './config.js';
+import { QUIET_STREETS } from './basemap-style.js';
 import { state, isCollected } from './state.js';
 import { distanceMetres } from './geo.js';
 import { walkBySlug } from './walks.js';
@@ -110,14 +111,23 @@ function addBasemap(cfg) {
     return;
   }
   if (cfg.kind === 'pmtiles') {
-    const add = () => window.protomapsL.leafletLayer({
-      url: new URL(cfg.url, document.baseURI).href,
-      flavor: cfg.flavor,
-      lang: 'en',
-      maxZoom: cfg.maxZoom,
-      maxDataZoom: cfg.maxNativeZoom,
-      attribution: cfg.attribution,
-    }).addTo(map);
+    const add = () => {
+      const pm = window.protomapsL;
+      // Our own flavour is turned into rules here; a built-in one by name.
+      const style = cfg.flavor === 'quiet-streets'
+        ? { paintRules: pm.paintRules(QUIET_STREETS), labelRules: streetLabels(pm, pm.labelRules(QUIET_STREETS, 'en')),
+            backgroundColor: QUIET_STREETS.background }
+        : { flavor: cfg.flavor, lang: 'en' };
+      pm.leafletLayer({
+        url: new URL(cfg.url, document.baseURI).href,
+        ...style,
+        maxZoom: cfg.maxZoom,
+        maxDataZoom: cfg.maxNativeZoom,
+        // Tiles outside the extract are never asked for.
+        ...(cfg.bounds ? { bounds: L.latLngBounds(cfg.bounds) } : {}),
+        attribution: cfg.attribution,
+      }).addTo(map);
+    };
     if (window.protomapsL) { add(); return; }
     const script = document.createElement('script');
     script.src = cfg.renderer;
@@ -144,8 +154,17 @@ export function initMap(handleSelect) {
     zoomControl: false,
     attributionControl: true,
     maxZoom: basemap.maxZoom,
+    // A bundled extract has edges: keep the camera where it has tiles.
+    ...(basemap.bounds ? { minZoom: basemap.minZoom, maxBounds: L.latLngBounds(basemap.bounds),
+                           maxBoundsViscosity: 1 } : {}),
     tap: true,
   }).setView(MAP_START.center, MAP_START.zoom);
+  // The app's street map credits OpenStreetMap first, in a short line that
+  // fits a small iPhone; Leaflet's notice is on the licences page instead.
+  if (basemap.kind === 'pmtiles') {
+    map.attributionControl.setPrefix(false);
+    map.getContainer().classList.add('street-map');   // larger credit text (css/map.css)
+  }
 
   addBasemap(basemap);
 
@@ -421,6 +440,23 @@ function centreFor(latlng, zoom) {
   return map.unproject(map.project(latlng, zoom).subtract(shift), zoom);
 }
 
+/**
+ * Street names repeat along their street every STREET_LABEL_REPEAT_PX instead
+ * of the renderer's 250 px. On a phone the map between the search bar and a
+ * plaque card is about 240 px tall, so a name drawn once per 250 px often lands
+ * under the controls (Session 7: "Tite Street" under the category chips while
+ * its own walk stop was open). The renderer also uses this distance to drop
+ * repeats of the same name, so names stay at least this far apart.
+ */
+const STREET_LABEL_REPEAT_PX = 130;
+function streetLabels(pm, rules) {
+  const fixed = { get: () => STREET_LABEL_REPEAT_PX };
+  for (const r of rules) {
+    if (r.dataLayer === 'roads' && r.symbolizer instanceof pm.LineLabelSymbolizer) r.symbolizer.repeatDistance = fixed;
+  }
+  return rules;
+}
+
 /** Pan only if `latlng` has ended up under the UI or too near an edge. */
 function keepInView(latlng) {
   const size = map.getSize();
@@ -464,13 +500,17 @@ export function focusPlaque(id, { zoom = 16, animate = true } = {}) {
   // Opening a plaque usually re-applies the filters first. If that load ends
   // during a zoom animation the cluster group adds markers against stale
   // bounds and some never appear, so the camera waits for it.
-  whenLayersReady(() => {
+  const go = () => {
     if (run !== focusRun) return;
+    // Leaflet ignores setView while a zoom animation is running (a tap during
+    // the start-up fit, say), so the camera would stay at that zoom.
+    if (map._animatingZoom) { map.once('zoomend', go); return; }
     // setView fires moveend even when there is nowhere to go, and
     // synchronously when it does not animate, so the listener goes on first.
     map.once('moveend', reveal);
     map.setView(centreFor(latlng, target), target, { animate });
-  });
+  };
+  whenLayersReady(go);
 }
 
 export function fitToIds(ids) {
@@ -479,6 +519,16 @@ export function fitToIds(ids) {
   if (!points.length) return;
   if (points.length === 1) { focusPlaque(ids[0], { zoom: 16 }); return; }
   map.fitBounds(L.latLngBounds(points), { padding: [60, 90], maxZoom: 16 });
+}
+
+/**
+ * Can the map show this position? Always on the website (tiles everywhere);
+ * in the app only inside the bundled street map's area, because the camera is
+ * held inside it.
+ */
+export function canShow(pos) {
+  const b = activeBasemap().bounds;
+  return !b || L.latLngBounds(b).contains([pos.lat, pos.lng]);
 }
 
 export function centreOnUser(pos, { zoom = 15 } = {}) {

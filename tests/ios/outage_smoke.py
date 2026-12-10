@@ -4,7 +4,7 @@ Walk, search and category flow in headless Chrome, with map tiles and photos
 failing. A desktop-Chrome check, not an iOS result.
 
     python3 tests/ios/outage_smoke.py web    [evidence-dir]   # the website, tile + photo hosts blocked
-    python3 tests/ios/outage_smoke.py bundle [evidence-dir]   # the iOS bundle (www/), which has neither
+    python3 tests/ios/outage_smoke.py bundle [evidence-dir]   # the iOS bundle (www/): no photos, street map bundled
 
 `web` serves the repo in-process and blocks, through DevTools
 (Network.setBlockedURLs), every basemap tile host and every photo host the
@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 from cdp import Chrome  # noqa: E402
+sys.path.insert(0, HERE)
+from range_server import serve as serve_dir  # noqa: E402
 
 WALK = "chelsea-riverside"                       # Session 1 fixture walk
 SEARCH = {"query": "freddie mercury", "id": "41802"}
@@ -72,9 +74,8 @@ def main(mode, out):
     else:
         serve, path, data = ROOT, "/index.html", os.path.join(ROOT, "data")
     expect = expectations(data)
-    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=serve))
-    port = httpd.server_address[1]
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    # With HTTP Range, as Capacitor serves bundled files (the street map is read in ranges).
+    httpd, port, _ = serve_dir(serve)
     browser = Chrome(width=390, height=844)
     log = []
     say = lambda s: (print(s), log.append(s))
@@ -132,7 +133,7 @@ def main(mode, out):
                               "ok": p["photoInData"] and not p["photoShown"], "detail": json.dumps(p)})
         else:
             env = browser.evaluate("JSON.stringify(window.LU_ENV)", False)
-            checks.insert(0, {"name": "bundle: packaged env, no basemap", "ok": '"basemap":"none"' in (env or ""),
+            checks.insert(0, {"name": "bundle: packaged env, bundled street map", "ok": '"basemap":"pmtiles"' in (env or ""),
                               "detail": env})
         failed = [c for c in checks if not c["ok"]]
         for c in checks:

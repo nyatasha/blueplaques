@@ -1128,6 +1128,14 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 .walk-step-nav svg { width: 15px; height: 15px; }
 .walk-route { list-style: none; margin: 0; padding: 0; }
 
+/* iOS app (LU_ENV.mapFirstSheet): the collapsed card names the address. */
+.pq-peek-addr {
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3);
+  font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-600);
+}
+.sheet[data-state="full"] .pq-peek-addr { display: none; }   /* the Address row says it */
+@media (min-width: 900px) { .sheet .pq-peek-addr { display: none; } }
+
 /* A plaque opened as a walk stop: back to the walk, previous, next. */
 .pq-walkstop {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;

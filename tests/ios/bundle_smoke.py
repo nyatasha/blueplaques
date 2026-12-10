@@ -25,6 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 from cdp import Chrome  # noqa: E402
+sys.path.insert(0, HERE)
+from range_server import serve  # noqa: E402
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -39,10 +41,8 @@ def build(*flags):
 def main(out):
     os.makedirs(out, exist_ok=True)
     build("--with-smoke")
-    handler = functools.partial(Quiet, directory=os.path.join(ROOT, "www"))
-    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
-    port = httpd.server_address[1]
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    # With HTTP Range, as Capacitor serves bundled files: the street map is read in ranges.
+    httpd, port, _ = serve(os.path.join(ROOT, "www"))
     browser = Chrome(width=390, height=844)
     try:
         browser.set_viewport(390, 844, mobile=True, scale=2)

@@ -65,7 +65,7 @@ BUNDLE_ID = json.load(open(os.path.join(ROOT, "capacitor.config.json")))["appId"
 WALK = "chelsea-riverside"          # Session 1 fixture walk
 PIN_ID = "473"                      # its last stop, Sylvia Pankhurst: a pin on its own at the walk's fitted zoom (iPhone 17)
 SEARCH = {"query": "freddie mercury", "id": "41802"}
-CREDITS = ["Leaflet", "OpenPlaques"]
+CREDITS = ["© OpenStreetMap contributors", "Protomaps", "OpenPlaques"]   # the app map credits since Session 7 (js/config.js PMTILES_BASEMAP)
 # One generic host, the old basemap tile host, and the main photo host.
 PROBE_URLS = [                      # all images: the probe loads them as <img>
     "https://www.apple.com/favicon.ico",

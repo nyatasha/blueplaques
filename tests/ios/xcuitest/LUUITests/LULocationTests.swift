@@ -266,7 +266,7 @@ extension LUUITests {
         print("LU_UI metric \(tag) window=\(frameText(win)) tab-walks=\(frameText(tabbar.frame))")
 
         // Map credits: on screen, above the tab bar, and not covered.
-        for credit in ["Leaflet", "OpenPlaques"] {
+        for credit in ["© OpenStreetMap contributors", "Protomaps", "OpenPlaques"] {   // app map credits since Session 7
             let link = web.links.matching(NSPredicate(format: "label == %@", credit)).allElementsBoundByIndex
                 .first { $0.exists && $0.frame.height > 0 && win.contains($0.frame) }
             let ok = link.map { $0.isHittable && $0.frame.maxY <= tabTop + 1 } ?? false

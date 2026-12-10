@@ -258,7 +258,15 @@ final class LUUITests: XCTestCase {
         let strip = labelled(web.buttons, "CONTAINS[c]", "Stop 2 of \(e.walk.stopCount)")
         check("details sheet opened at stop 2 of the walk", strip.waitForExistence(timeout: 20),
               strip.exists ? strip.label : "missing")
-        check("details heading is stop 2", labelled(web.staticTexts, "==", s2.title).exists, s2.title)
+        // With the street map (Session 7) the stop opens as a collapsed card
+        // naming the plaque and its address; expand it for the full details,
+        // as a person would.
+        let expand = labelled(web.buttons, "==", "Expand details for \(s2.title)")
+        if expand.exists {
+            check("collapsed card shows the address", labelled(web.staticTexts, "==", s2.address).exists, s2.address)
+            tapSettled(expand)
+        }
+        check("details heading is stop 2", labelled(web.staticTexts, "==", s2.title).waitForExistence(timeout: 10), s2.title)
         let sheetNext = labelled(web.buttons, "BEGINSWITH", "Next stop:")
         check("sheet offers the next stop", sheetNext.exists, sheetNext.exists ? sheetNext.label : "missing")
         _ = labelled(web.staticTexts, "==", s2.address).waitForExistence(timeout: 10)

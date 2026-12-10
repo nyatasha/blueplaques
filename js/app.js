@@ -19,7 +19,7 @@ import * as mapView from './map.js';
 import { Sheet, initScrim, closeAllSheets } from './sheet.js';
 import { initSearch, clear as clearSearch } from './search.js';
 import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilters, isFiltered } from './filters.js';
-import { initPlaqueSheet, openPlaque, renderPlaqueSheet } from './plaque-sheet.js';
+import { initPlaqueSheet, openPlaque, renderPlaqueSheet, mapFirstSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
 import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
@@ -499,8 +499,14 @@ async function useLocation({ centre = true, silent = false, quiet = false } = {}
     mapView.setUserPosition(pos);
     if (centre) {
       const nearest = Math.min(...state.plaques.map(p => distanceMetres(pos, p)));
-      if (nearest <= CENTRE_ON_USER_MAX_M) mapView.centreOnUser(pos);
-      else {
+      if (nearest <= CENTRE_ON_USER_MAX_M && mapView.canShow(pos)) mapView.centreOnUser(pos);
+      else if (nearest <= CENTRE_ON_USER_MAX_M) {
+        // App only: near London but beyond the edge of the bundled street map.
+        toast({ eyebrow: 'Outside the map', gold: false, iconName: 'locate',
+          title: 'You are just beyond the map of Greater London',
+          desc: `The nearest plaque is ${formatDistance(nearest)} away. Search, walks and Near you still work.` });
+        announce(`You are just beyond the map of Greater London. The nearest plaque is ${formatDistance(nearest)} away.`);
+      } else {
         toast({ eyebrow: 'Far from the plaques', gold: false, iconName: 'locate',
           title: `The nearest plaque is ${formatDistance(nearest)} away`,
           desc: 'The map stays on London. Search, walks and Near you still work.' });
@@ -1038,7 +1044,14 @@ function selectPlaque(id, { from, walk, index, expand = false } = {}) {
   // camera — otherwise the marker may still be sitting outside the layer.
   refresh();
   trackEvent('plaque_opened', { fame: plaque.fame, category: plaque.category, from: from || 'unknown' });
-  showPlaque(id, Math.max(mapView.getMap().getZoom(), 16), { expand });
+  // With the app's street map a walk stop opens collapsed: the card carries
+  // the name, address and stop controls, and the streets around it stay in view.
+  // It also opens at walking scale (z17), where the basemap names the
+  // surrounding streets; at z16 the selected marker can sit on the one label
+  // naming its own street (34 Tite Street, Session 7 preview).
+  const walkScale = state.walkStop && mapFirstSheet();
+  if (walkScale) expand = false;
+  showPlaque(id, Math.max(mapView.getMap().getZoom(), walkScale ? 17 : 16), { expand });
 }
 
 /** Previous / next stop from the plaque sheet of a walk stop. */

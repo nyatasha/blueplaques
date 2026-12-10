@@ -21,6 +21,10 @@
   text-overflow: ellipsis;
 }
 .leaflet-control-attribution a { color: var(--ink-600) !important; }
+/* iOS app street map: the OpenStreetMap credit must stay readable on a small
+   iPhone (OSMF attribution guidelines: legible, in a corner of the map). */
+.street-map .leaflet-control-attribution { font-size: 11px !important; background: rgba(255,255,255,.9) !important; }
+.street-map .leaflet-control-attribution a { color: var(--ink-700, #2B3440) !important; }
 .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--nav-h) + var(--safe-b)); }
 
 /* ── Markers ───────────────────────────────────────────────────────────── */

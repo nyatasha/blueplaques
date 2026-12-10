@@ -264,17 +264,32 @@ extension LUUITests {
         check("About: app privacy wording", privacy.waitForExistence(timeout: 15), privacy.exists ? String(privacy.label.prefix(80)) : "missing")
         check("About: no browser wording", !labelled(web.staticTexts, "CONTAINS", "browser's local storage").exists)
         check("About: no link to the A–Z page the app lacks", !labelled(web.links, "CONTAINS", "full list of London blue plaques").exists)
-        let lic = labelled(web.links, "==", "Open-source licences")
+        // Since Session 7 the page also carries the street map's data licence.
+        let lic = labelled(web.links, "==", "Map data and open-source licences")
         scrollIntoView(app, lic)
         shot(app, "R4-1-about")
         tapSettled(lic)
-        let heading = labelled(web.staticTexts, "==", "Open-source licences")
+        let heading = labelled(web.staticTexts, "==", "Map data and open-source licences")
         check("licences page opens inside the app", heading.waitForExistence(timeout: 15))
-        for name in ["Leaflet 1.9.4", "Capacitor iOS", "Capacitor Geolocation", "ion-ios-geolocation", "Capacitor Cordova bridge"] {
+        check("licences: Map data section", labelled(web.staticTexts, "==", "Map data").exists)
+        check("licences: OpenStreetMap credit link", labelled(web.links, "CONTAINS", "OpenStreetMap").exists)
+        for name in ["Leaflet 1.9.4", "Capacitor iOS", "Capacitor Geolocation", "ion-ios-geolocation", "Capacitor Cordova bridge",
+                     "protomaps-leaflet", "pmtiles"] {
             check("licences: \(name)", labelled(web.staticTexts, "BEGINSWITH", name).exists)
         }
         check("licences: Apache License 2.0 text", labelled(web.staticTexts, "CONTAINS", "Version 2.0, January 2004").exists)
         shot(app, "R4-2-licences")
+        // The full ODbL text, offline: open its disclosure and read a clause.
+        let odbl = web.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Open Database License (ODbL) 1.0, full text")).firstMatch
+        check("licences: ODbL full text offered", odbl.waitForExistence(timeout: 10))
+        if odbl.exists {
+            scrollIntoView(app, odbl)
+            tapSettled(odbl)
+            let clause = labelled(web.staticTexts, "CONTAINS", "Notice for using output")
+            check("licences: ODbL text readable (§4.3)", clause.waitForExistence(timeout: 10))
+            shot(app, "R4-2b-odbl-text")
+        }
         tapSettled(labelled(web.links, "CONTAINS", "Back to the app"))
         check("back to the app", labelled(web.buttons, "==", "Walks").waitForExistence(timeout: 30))
 

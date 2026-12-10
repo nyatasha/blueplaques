@@ -56,9 +56,23 @@
           `expected "${s2.address}", actual "${text(q('#walk-step-address-text'))}"`);
 
     q('#walk-step [data-act="step-details"]').click();
+    // The website opens a stop's details expanded. The iOS app with its street
+    // map (LU_ENV.mapFirstSheet) opens it collapsed, naming the address, so the
+    // streets around the stop stay in view; expanding shows the same details.
+    const mapFirst = !!window.LU_ENV?.mapFirstSheet;
+    const want = mapFirst ? 'peek' : 'full';
     const open = await until(() => q('#sheet-plaque').classList.contains('open')
-                                && q('#sheet-plaque').dataset.state === 'full');
-    check('plaque details open expanded', open, q('#sheet-plaque')?.dataset.state);
+                                && q('#sheet-plaque').dataset.state === want);
+    check(`plaque details open ${mapFirst ? 'collapsed over the map' : 'expanded'}`, open, q('#sheet-plaque')?.dataset.state);
+    if (mapFirst) {
+      const peekName = text(q('#plaque-body .pq-peek .pq-name'));
+      check('collapsed card: stop 2 name', peekName === s2.title, `expected "${s2.title}", actual "${peekName}"`);
+      const peekAddr = text(q('#plaque-body .pq-peek-addr'));
+      check('collapsed card: stop 2 address', peekAddr === s2.address, `expected "${s2.address}", actual "${peekAddr}"`);
+      check('collapsed card: walk strip says stop 2', /Stop 2 of/.test(text(q('#plaque-body .pq-walkstop-back'))));
+      q('#plaque-body [data-act="expand"]').click();
+      await until(() => q('#sheet-plaque').dataset.state === 'full');
+    }
     const name = text(q('#plaque-body .pq-expanded .pq-name'));
     check('details: stop 2 name', name === s2.title, `expected "${s2.title}", actual "${name}"`);
     const addr = [...document.querySelectorAll('#plaque-body .pq-row')]

@@ -171,21 +171,35 @@ export const BASEMAP = {
 };
 
 /**
- * Candidate offline basemap for the iOS app (not live): a Protomaps PMTiles
- * extract of London, drawn on the device by the vendored protomaps-leaflet.
- * No key, no tile server; the file is built by scripts/ios/extract_basemap.sh
- * and kept out of git. To try it, point BASEMAP at this object.
- * `maxNativeZoom` is the extract's highest data zoom.
+ * The iOS app's offline street map: a Greater London extract of the official
+ * Protomaps basemap build (OpenStreetMap data, ODbL), bundled in the app as one
+ * PMTiles file and drawn on the device by the vendored protomaps-leaflet. No
+ * key, no tile server, no network. The file is built by
+ * scripts/ios/extract_basemap.sh, pinned by scripts/ios/basemap.lock.json and
+ * kept out of git; scripts/ios/build_www.py copies it into the app bundle.
+ * The website never uses this (it keeps BASEMAP).
+ *
+ * `maxNativeZoom` is the extract's highest data zoom (14); closer zooms draw
+ * the same vectors larger. `bounds` are the extract's own bounds, and
+ * `minZoom` is the lowest zoom at which a phone screen held inside them is
+ * fully covered by tiles (scripts/ios/basemap_coverage.py checks both), so
+ * the map cannot be dragged or zoomed out to an undrawn edge.
+ * `flavor: 'quiet-streets'` selects js/basemap-style.js.
  */
 export const PMTILES_BASEMAP = {
   kind: 'pmtiles',
   url: 'basemap/london.pmtiles',
   renderer: 'vendor/protomaps-leaflet/protomaps-leaflet.js',
-  flavor: 'light',
-  maxNativeZoom: 15,
+  flavor: 'quiet-streets',
+  maxNativeZoom: 14,
+  minZoom: 11,
   maxZoom: 18,
+  bounds: [[51.2868, -0.5103], [51.6919, 0.3340]],
+  // OSMF attribution guidelines: "© OpenStreetMap contributors" in a map
+  // corner, linked to openstreetmap.org/copyright (which names the ODbL).
+  // Protomaps asks for, but does not require, a credit.
   attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a> · ' +
     '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> · ' +
     '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
 };
@@ -205,8 +219,8 @@ export const NO_BASEMAP = {
 /**
  * The basemap actually used. The website always gets BASEMAP. A packaged build
  * may set `window.LU_ENV.basemap` ('none' | 'pmtiles') from a classic script
- * that loads before the app (the iOS bundle's js/env.js, written by
- * scripts/ios/build_www.sh).
+ * that loads before the app (the iOS bundle's js/app-env.js, copied by
+ * scripts/ios/build_www.py).
  */
 export function activeBasemap() {
   const choice = globalThis.LU_ENV?.basemap;
