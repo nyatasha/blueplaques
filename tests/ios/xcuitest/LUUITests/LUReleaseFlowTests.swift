@@ -230,9 +230,16 @@ extension LUUITests {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         for (label, op) in [("Wikipedia", "=="), ("Directions", "CONTAINS")] {
             relOpen(app, web, e.first.query, e.first.title)
-            let link = actionButton(web, Find(query: e.first.query, title: e.first.title, id: e.first.id),
-                                    labelled(web.links, op, label))
-            check("\(label) link in the sheet", link.exists && link.isHittable)
+            // The links row is in the sheet body: expand the sheet, then bring
+            // the link up as a thumb would (Session 6: not hittable at peek).
+            let peek = labelled(web.buttons, "==", "Expand details for \(e.first.title)")
+            if peek.exists && peek.isHittable { tapSettled(peek) }
+            let link = labelled(web.links, op, label)
+            _ = link.waitForExistence(timeout: 10)
+            if link.exists && !link.isHittable { scrollIntoView(app, link) }
+            settle(link)
+            check("\(label) link in the sheet", link.exists && link.isHittable,
+                  link.exists ? "\(link.label) \(frameText(link.frame)) hittable=\(link.isHittable)" : "missing")
             link.tap()
             let left = safari.wait(for: .runningForeground, timeout: 20)
             check("\(label) opens in Safari, outside the app", left, "safari state=\(safari.state.rawValue)")
