@@ -175,10 +175,27 @@
   font-size: 16px;
 }
 /* iOS can draw the caret of the empty search field above the field (owner
-   report, iOS 27 on iPhone 17 Pro); the focus ring and keyboard already show
-   the field is active, and the caret returns with the first letter. */
+   report, iOS 27 on iPhone 17 Pro). While the field is empty, hide that caret
+   and draw one where the first letter will appear: after the pill's padding,
+   the 17px icon and the field's own padding, centred, sized and coloured like
+   the iOS caret. Typing hands over to the real caret. */
 @supports (-webkit-touch-callout: none) {
   #search:placeholder-shown { caret-color: transparent; }
+  .searchbox:has(#search:focus:placeholder-shown)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--sp-4) + 17px + var(--sp-2));
+    top: 50%;
+    width: 2px; height: 19px; margin-top: -9.5px;
+    border-radius: 1px;
+    background: #426BF2;
+    pointer-events: none;
+    animation: lu-caret-blink 1s steps(1) infinite;
+  }
+  @keyframes lu-caret-blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .searchbox:has(#search:focus:placeholder-shown)::after { animation: none; }
+  }
 }
 #search::placeholder { color: var(--ink-400); }
 #search::-webkit-search-cancel-button { display: none; }
