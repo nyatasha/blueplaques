@@ -600,5 +600,27 @@ final class LUUITests: XCTestCase {
         sleep(5)                                   // a person would not kill the app the same second
         check("seed finds on the old build", failures == 0, "failures=\(failures)")
     }
+
+    /// Search caret: tap the empty search field on the map screen and take a
+    /// burst of screenshots, so at least one shows the blinking caret against
+    /// the field (owner report 2026-12-10: caret drawn above the field line
+    /// before the first letter).
+    func testS1SearchCaret() throws {
+        let app = launch()
+        let web = waitBoot(app)
+        let field = web.searchFields.firstMatch.exists ? web.searchFields.firstMatch : web.textFields.firstMatch
+        check("search field", field.waitForExistence(timeout: 20))
+        sleep(3)
+        print("LU_UI metric search-field frame=\(field.frame)")
+        tapSettled(field)
+        for i in 0..<12 {
+            usleep(150_000)
+            shot(app, "S1-caret-\(i)")
+        }
+        print("LU_UI metric search-field focused frame=\(field.frame)")
+        field.typeText("w")
+        usleep(600_000)
+        shot(app, "S1-after-letter")
+    }
 }
 
