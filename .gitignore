@@ -31,3 +31,4 @@ www/
 
 # Local build output (xcodebuild DerivedData, bundle smoke screenshots)
 build/
+/photos/
