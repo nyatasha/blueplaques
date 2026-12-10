@@ -32,7 +32,13 @@ What differs from the website, and why (docs/ios-rights.md §12–13):
     is tapped (decision-log #53).
   * js/text-size.js follows the iPhone's Dynamic Type text size (rem-based type
     scales; px spacing does not).
-  * The bundled catalogue has no `photo` field: no photo is licence-cleared (D-3).
+  * Plaque photos are bundled: one licence-checked, verified photo per plaque at
+    photos/<id>.webp (scripts/ios/photos/manifest.json, docs/ios-rights.md §16).
+    The catalogue's `photo` field points at that file, `photo_size` gives its
+    pixels; credits go to data/photo-credits.json and photo-credits.html. The
+    build fails if a manifest entry's file is missing or its SHA-256 differs,
+    or if any remote photo URL survives. Plaques without a verified photo ship
+    with no `photo` field (the card closes up).
   * The static SEO pages are not bundled (they embed hotlinked photos).
 
 The build fails if any rewrite does not apply or if a forbidden host survives.
@@ -67,6 +73,8 @@ FORBIDDEN = ["unpkg.com", "cartocdn.com", "arcgisonline.com", "staticflickr.com"
 RENDERER = os.path.join(ROOT, "vendor", "protomaps-leaflet")
 RENDERER_SHA256 = "26af014f7b1af308ec120b791cff76657bb9c3383633b52033e6edf9e5e4cdb5"   # npm protomaps-leaflet@5.1.0 dist
 BASEMAP_LOCK = os.path.join(ROOT, "scripts", "ios", "basemap.lock.json")
+PHOTO_MANIFEST = os.path.join(ROOT, "scripts", "ios", "photos", "manifest.json")
+PHOTO_DIR = os.path.join(ROOT, "photos")
 # Packages inlined in the renderer build: (name, version, licence, file in vendor/protomaps-leaflet/licences)
 RENDERER_PARTS = [
     ("pmtiles", "3.2.1", "BSD 3-Clause", "pmtiles-3.2.1-LICENSE"),
@@ -85,7 +93,7 @@ RENDERER_PARTS = [
 
 APP_PRIVACY = """<h2>Privacy</h2>
         <p>This app makes no network requests of its own: no analytics, no advertising, no account,
-           no photos, and no map tiles &mdash; the street map is stored inside the app. It asks for your location only when you tap Near you, the locate
+           no photo downloads and no map tiles &mdash; the street map and the plaque photos are stored inside the app. It asks for your location only when you tap Near you, the locate
            button or &ldquo;Use my location to verify finds&rdquo;, and only while you are using it. Your
            position is used on this iPhone to sort plaques by distance and to verify finds within 100&nbsp;m;
            it is not stored or sent anywhere. Your discoveries are saved on this iPhone and are deleted if
@@ -162,6 +170,68 @@ The app restyles the map when it draws it (colours only); the file is unchanged.
 {copy_line}"""
 
 
+PHOTO_HOSTS = {"commons": "Wikimedia Commons", "flickr": "Flickr", "geograph": "Geograph"}
+
+
+def bundle_photos(geo):
+    """Copy every verified photo into the bundle by plaque id; return (credits, bytes)."""
+    if not os.path.exists(PHOTO_MANIFEST):
+        fail("scripts/ios/photos/manifest.json missing")
+    man = json.load(open(PHOTO_MANIFEST))
+    entries = man["photos"]
+    credits, total = {}, 0
+    for ft in geo["features"]:
+        props = ft["properties"]
+        pid = str(props["id"])
+        props.pop("photo", None)
+        e = entries.get(pid)
+        if not e or e.get("status") != "verified":
+            continue
+        src = os.path.join(ROOT, e["file"])
+        if not os.path.exists(src):
+            fail(f"photo for plaque {pid} missing: {e['file']} (run scripts/ios/photos/build_photos.py)")
+        if sha256(src) != e["sha256"]:
+            fail(f"photo for plaque {pid}: {e['file']} differs from the manifest SHA-256")
+        for k in ("creator", "licence", "licence_url", "source_page", "title", "edits"):
+            if not e.get(k) and k != "title":
+                fail(f"photo for plaque {pid}: manifest field {k} empty")
+        dst_rel = f"photos/{pid}.webp"
+        copy(src, os.path.join(APP, dst_rel))
+        total += e["bytes"]
+        props["photo"] = dst_rel
+        props["photo_size"] = e["size"]
+        credits[pid] = {"creator": e["creator"], "creatorUrl": e.get("creator_url") or "", "title": e.get("title") or "",
+                        "licence": e["licence"], "licenceUrl": e["licence_url"], "source": e["source_page"],
+                        "host": e["host"], "edits": e["edits"], "notice": e.get("notice") or ""}
+    write(os.path.join(APP, "data", "photo-credits.json"),
+          json.dumps({"checked": man.get("checked"), "photos": credits}, ensure_ascii=False, separators=(",", ":")))
+    rows = "".join(
+        f"<li id=\"p{pid}\"><b>{esc(next(f['properties']['title'] for f in geo['features'] if str(f['properties']['id']) == pid))}</b>"
+        f" (plaque {pid}): “{esc(c['title'] or 'Photo')}” by "
+        + (f"<a href=\"{esc(c['creatorUrl'])}\" target=\"_blank\" rel=\"noopener\">{esc(c['creator'])}</a>" if c["creatorUrl"] else esc(c["creator"]))
+        + f", <a href=\"{esc(c['licenceUrl'])}\" target=\"_blank\" rel=\"noopener\">{esc(c['licence'])}</a>"
+        + (f" {esc(c['notice'])}" if c["notice"] else "")
+        + f", from <a href=\"{esc(c['source'])}\" target=\"_blank\" rel=\"noopener\">{PHOTO_HOSTS.get(c['host'], c['host'])}</a>. {esc(c['edits'])}</li>"
+        for pid, c in sorted(credits.items(), key=lambda kv: int(kv[0])))
+    write(os.path.join(APP, "photo-credits.html"), f"""<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Photo credits — London Uncovered</title>
+<style>body{{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 32px;color:#14202B}}
+li{{margin:0 0 10px;overflow-wrap:anywhere}}a{{color:#1456A0}}ol{{padding-left:22px}}</style></head><body>
+<p><a href="index.html">← Back to the app</a> · <a href="licences.html">Map data and open-source licences</a></p>
+<h1>Photo credits</h1>
+<p>Every plaque photo in this app was taken by the person named below and is used under the licence shown,
+as stated on the photo's own source page when it was checked ({esc(man.get("checked", ""))}). Each photo was
+scaled down and saved in a smaller format for the app; none was cropped or otherwise altered. Photos under a
+ShareAlike licence are offered under that same licence. The links open the original photo and the licence
+text when you are online; this list itself works offline.</p>
+<ol>{rows}</ol>
+</body></html>
+""")
+    return credits, total
+
+
 def main(with_smoke):
     if not os.path.isdir(os.path.join(NM, "leaflet")):
         fail("node_modules missing: run `npm ci` first")
@@ -212,10 +282,11 @@ def main(with_smoke):
     write(os.path.join(APP, "basemap", "README.txt"), basemap_readme(lock, public_url))
     copy(os.path.join(ROOT, "scripts", "ios", "licences", "ODbL-1.0.txt"), os.path.join(APP, "basemap", "ODbL-1.0.txt"))
 
-    # ── catalogue: photo URLs removed (D-3) ──────────────────────────────────
+    # ── catalogue: remote photo URLs replaced by the bundled, verified photos ─
     with open(os.path.join(ROOT, "data", "plaques.geojson"), encoding="utf-8") as f:
         geo = json.load(f)
-    stripped = sum(1 for ft in geo["features"] if ft["properties"].pop("photo", None))
+    photo_credits, photo_bytes = bundle_photos(geo)
+    stripped = sum(1 for ft in geo["features"] if "photo" not in ft["properties"])
     write(os.path.join(APP, "data", "plaques.geojson"),
           json.dumps(geo, ensure_ascii=False, separators=(",", ":")))
     for name in ("plaque-urls.json", "walks.json", "iconic-notes.json"):
@@ -336,6 +407,9 @@ a{{color:#1456A0}}</style></head><body>
 <p><a href="index.html">← Back to the app</a></p>
 <h1>Map data and open-source licences</h1>
 {map_data}
+<h2 id="photos">Plaque photos</h2>
+<p>Each plaque photo is credited on its card (tap <b>Credit</b> under the photo) and all of them are listed on the
+<a href="photo-credits.html">photo credits</a> page, with the photographer, the licence and the source.</p>
 <h2>Plaque data</h2>
 <p>Plaque data: <a href="https://openplaques.org">OpenPlaques</a>, released under the
 Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is required; we give it anyway.</p>
@@ -366,7 +440,11 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
             # in analytics.js), so for JS only remote script loads are checked;
             # what the app actually loads at run time is checked by the smoke
             # driver ("no remote resources loaded").
-            if n.endswith((".html", ".css", ".json")):
+            if n in ("photo-credits.json", "photo-credits.html"):
+                # Credits name each photo's source page (outbound links, opened in
+                # Safari); no image host may appear.
+                hosts = [h for h in FORBIDDEN if h != "geograph.org.uk"] + ["s0.geograph.org.uk", "upload.wikimedia.org"]
+            elif n.endswith((".html", ".css", ".json")):
                 hosts = FORBIDDEN
             elif n.endswith(".js"):
                 hosts = ["unpkg.com"]
@@ -393,7 +471,8 @@ Open Data Commons Public Domain Dedication and License (PDDL) 1.0. No credit is 
               "owner's own devices, not for TestFlight testers or the App Store (docs/ios-rights.md §15)")
     digest = hashlib.sha256(read(os.path.join(APP, "data", "plaques.geojson")).encode()).hexdigest()[:12]
     print(f"build_www: OK  {files} files, {total / 1e6:.2f} MB  base=/{BASE}/  "
-          f"plaques={len(geo['features'])} photos_stripped={stripped} geojson_sha256={digest}  "
+          f"plaques={len(geo['features'])} photos_bundled={len(photo_credits)} ({photo_bytes / 1e6:.1f} MB) "
+          f"no_photo={stripped} geojson_sha256={digest}  "
           f"smoke_driver={'yes' if with_smoke else 'no'}  basemap={lock['file']} sha256={lock['sha256'][:12]}  "
           f"[{walk_summary}]  "
           + " ".join(f"{k}@{v}" for k, v in versions.items()))

@@ -32,6 +32,8 @@ function toPlaque(feature) {
     area: p.area || '',
     year: p.year || '',
     photo: p.photo || '',
+    /** [width, height] of a bundled photo (iOS app only), so its card is laid out before it decodes. */
+    photoSize: Array.isArray(p.photo_size) ? p.photo_size : null,
     wikipedia: p.wikipedia || '',
     roles: p.lead_roles || '',
     source: p.openplaques_url || '',

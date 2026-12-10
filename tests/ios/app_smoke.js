@@ -86,7 +86,10 @@ async function run() {
   const remote = [...new Set(performance.getEntriesByType('resource')
     .map(e => new URL(e.name).host).filter(h => h && h !== location.host))];
   check('no remote resources loaded', remote.length === 0, remote.join(', ') || 'none');
-  check('no photos in the page', !document.querySelector('img.pq-hero, img.pq-thumb, img.recent-thumb'));
+  // Session 8: photos are bundled (photos/<id>.webp); none may come from anywhere else.
+  const imgs = [...document.querySelectorAll('img.pq-hero, img.pq-thumb, img.recent-thumb')];
+  const foreign = imgs.map(i => i.getAttribute('src') || '').filter(src => !/^photos\/\d+\.webp$/.test(src));
+  check('photos only from the app bundle (photos/<id>.webp)', foreign.length === 0, foreign.join(', ') || `${imgs.length} bundled`);
   check('no image tiles (the map is drawn, not downloaded)', !document.querySelector('img.leaflet-tile'));
   return finish(checks);
 }

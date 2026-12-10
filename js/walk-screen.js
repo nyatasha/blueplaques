@@ -15,6 +15,7 @@ import { qs, esc, delegate, plaqueRow, opensElsewhere, fmtNumber,
          toast, announce } from './ui.js';
 import { icon } from './icons.js';
 import { trackEvent } from './analytics.js';
+import { routeMapEnabled, mountRouteMap, selectStop, showFullRoute, routeOverviewHtml } from './walk-route-map.js';
 
 let handlers = {};
 let openSlug = null;
@@ -160,6 +161,7 @@ async function copyText(text) {
 function stopRow(walk, stop, index) {
   const { plaque, note } = stop;
   const done = isCollected(plaque.id);
+  const current = routeMapEnabled() && index === walkStep(walk.slug);
   const previous = index > 0 ? walk.stops[index - 1].plaque : null;
   const leg = previous
     ? Math.round(distanceMetres(previous, plaque) * ROUTE_FACTOR) : null;
@@ -167,10 +169,12 @@ function stopRow(walk, stop, index) {
     ${leg !== null ? `<p class="walk-leg">${icon('footsteps')} about ${esc(formatDistance(leg))} on</p>` : ''}
     ${plaqueRow({
       href: plaque.url,
-      className: `walk-stop${done ? ' done' : ''}`,
-      attrs: `data-act="open-plaque" data-id="${esc(plaque.id)}" data-index="${index}"`,
+      className: `walk-stop${done ? ' done' : ''}${current ? ' selected' : ''}`,
+      attrs: `data-act="open-plaque" data-id="${esc(plaque.id)}" data-index="${index}"${
+        routeMapEnabled() ? ` aria-current="${current ? 'step' : 'false'}"` : ''}`,
       html: `
-        <span class="walk-stop-num">${done ? icon('check') : index + 1}</span>
+        <span class="walk-stop-num">${routeMapEnabled() || !done ? index + 1 : icon('check')}${
+          routeMapEnabled() && done ? `<i class="walk-stop-found" aria-label="found">${icon('check')}</i>` : ''}</span>
         <span class="walk-stop-main">
           <span class="walk-stop-name">${esc(plaque.title)}</span>
           <span class="walk-stop-sub">${esc([plaque.dates, plaque.address].filter(Boolean).join(' · '))}</span>
@@ -181,6 +185,7 @@ function stopRow(walk, stop, index) {
 }
 
 function renderWalk(walk) {
+  if (routeMapEnabled()) { renderWalkWithRoute(walk); return; }
   const p = walkProgress(walk);
   qs('#walks-body').innerHTML = `
     <button type="button" class="walk-back" data-act="back">${icon('back')} All walks</button>
@@ -231,6 +236,76 @@ function renderWalk(walk) {
     <p class="walk-note">Distances are estimated from the straight line between consecutive stops
       with a ${ROUTE_FACTOR}× allowance for street layout. This walk has a
       <a href="walks/${esc(walk.slug)}/">page of its own</a> you can share or read offline.</p>`;
+}
+
+/**
+ * iOS app: the route overview leads. Map (numbered stops, one line in visit
+ * order), then the selected stop's card, then the numbered itinerary; the
+ * walk's prose and actions follow. Marker N, card "Stop N" and list entry N are
+ * always the same stop, because all three read walk.stops and walkStep().
+ */
+function renderWalkWithRoute(walk) {
+  const p = walkProgress(walk);
+  qs('#walks-body').innerHTML = `
+    <button type="button" class="walk-back" data-act="back">${icon('back')} All walks</button>
+
+    <p class="eyebrow">${esc(walk.area)}</p>
+    <h1 class="screen-title">${esc(walk.name)}</h1>
+    <p class="screen-sub">${esc(walk.tagline)}</p>
+
+    <div class="walk-facts">
+      <div class="walk-fact"><b>${walk.stops.length}</b><span>stops</span></div>
+      <div class="walk-fact"><b>${esc(formatWalkDistance(walk.metres))}</b><span>approx.</span></div>
+      <div class="walk-fact"><b>${walk.minutes} min</b><span>walking</span></div>
+    </div>
+
+    ${routeOverviewHtml(walk, icon)}
+    ${stepCard(walk)}
+
+    <div class="section-head"><span class="eyebrow">The route</span>
+      <span class="level-xp">${walk.stops.length} stops</span></div>
+    <ol class="walk-route" aria-label="All stops in walking order">
+    ${walk.stops.map((stop, i) => `<li>${stopRow(walk, stop, i)}</li>`).join('')}
+    </ol>
+
+    <p class="walk-intro" style="margin-top:var(--sp-5)">${esc(walk.intro)}</p>
+    ${walk.startHint ? `<p class="walk-hint">${icon('navigate')} <span>${esc(walk.startHint)}</span></p>` : ''}
+
+    <div class="walk-progress card">
+      <div class="collection-count"><b>${p.found}</b> / ${fmtNumber(p.total)} stops collected</div>
+      <div class="bar${p.complete ? ' gold' : ''}"><i style="width:${(p.percent * 100).toFixed(0)}%"></i></div>
+      <p class="walk-progress-note">${p.complete
+        ? 'You have collected every stop on this walk.'
+        : 'Collect a stop from its plaque card — on location it counts as a verified find.'}</p>
+    </div>
+
+    <button type="button" class="btn btn-primary btn-block" data-act="start">
+      ${icon('map')} ${p.found ? 'Show the walk on the map' : 'Start walk'}
+    </button>
+    <a class="btn btn-secondary btn-block" style="margin-top:var(--sp-2)"
+       href="${esc(routeDirectionsUrl(walk))}" target="_blank" rel="noopener" data-act="route">
+      ${icon('navigate')} Open the route in Google Maps
+    </a>
+
+    <p class="walk-note">Lines on the map join the stops in visit order; they do not follow streets.
+      Distances are estimated from the straight line between consecutive stops with a
+      ${ROUTE_FACTOR}× allowance for street layout.</p>`;
+  mountRouteMap(qs('#walk-route-slot'), walk, walkStep(walk.slug), (i, { from } = {}) => chooseStop(walk, i, { from }));
+}
+
+/** Select stop `i` of the open walk everywhere at once: marker, card and list entry. */
+function chooseStop(walk, i, { from, focus } = {}) {
+  const index = setWalkStep(walk.slug, i);
+  renderStep(walk, { focus });
+  document.querySelectorAll('#walks-body .walk-route .walk-stop').forEach(row => {
+    const on = Number(row.dataset.index) === index;
+    row.classList.toggle('selected', on);
+    row.setAttribute('aria-current', on ? 'step' : 'false');
+  });
+  selectStop(index, { pan: from !== 'map' });
+  const stop = walk.stops[index].plaque;
+  announce(`Stop ${index + 1} of ${walk.stops.length}: ${stop.title}, ${stop.address || 'no address recorded'}.`);
+  return index;
 }
 
 /* ── Sharing ───────────────────────────────────────────────────────────── */
@@ -294,7 +369,13 @@ export function initWalkScreen(handlerMap) {
       case 'open-plaque':
         if (opensElsewhere(event)) return;
         event.preventDefault();
-        if (openSlug && node.dataset.index != null) {
+        if (openSlug && node.dataset.index != null && routeMapEnabled()) {
+          // With the route overview a list entry selects its stop: the marker
+          // lights up and the card above shows its name and address.
+          const walk = walkBySlug(openSlug);
+          chooseStop(walk, Number(node.dataset.index), { from: 'list' });
+          qs('.walk-overview')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        } else if (openSlug && node.dataset.index != null) {
           const i = setWalkStep(openSlug, node.dataset.index);
           handlers.onOpenPlaque(node.dataset.id, { walk: openSlug, index: i });
         } else handlers.onOpenPlaque(node.dataset.id);
@@ -304,6 +385,10 @@ export function initWalkScreen(handlerMap) {
         const walk = walkBySlug(openSlug);
         if (!walk) break;
         const delta = node.dataset.act === 'step-next' ? 1 : -1;
+        if (routeMapEnabled()) {
+          chooseStop(walk, walkStep(openSlug) + delta, { from: 'nav', focus: node.dataset.act });
+          break;
+        }
         setWalkStep(openSlug, walkStep(openSlug) + delta);
         renderStep(walk, { focus: node.dataset.act });
         const i = walkStep(openSlug);
@@ -325,6 +410,7 @@ export function initWalkScreen(handlerMap) {
           : { eyebrow: 'Address selected', title: 'Tap Copy to copy it', iconName: 'info', gold: false }));
         break;
       }
+      case 'route-fit': showFullRoute(walkBySlug(openSlug)); break;
       case 'back':   showWalk(null); break;
       case 'start':  handlers.onStartWalk(walkBySlug(openSlug)); break;
       case 'route':  trackEvent('walk_directions', { walk: openSlug }); break;

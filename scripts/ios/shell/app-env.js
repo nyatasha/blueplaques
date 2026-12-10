@@ -17,6 +17,11 @@
  *      nearYouButton: true   Near you is always on the map; tapping it is what
  *                            asks for location (js/app.js onNearYou)
  *      locationInvite: false no location invitation at start-up (decision-log #53)
+ *      walkRouteMap: true    a walk's screen opens with a map of all its stops,
+ *                            numbered and joined in visit order (js/walk-route-map.js)
+ *      photos: 'bundled'     plaque photos come from photos/<id>.webp inside the
+ *                            app, with credits from data/photo-credits.json; no
+ *                            remote image is ever requested (js/photos.js)
  *
  * 2. The bundle holds only the app shell, not the static SEO pages, which
  *    embed hotlinked photos (rights §7). The app's own links to those pages are
@@ -24,13 +29,13 @@
  *    lands on a missing file.
  */
 window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'pmtiles', analytics: false,
-  nearYouButton: true, locationInvite: false, mapFirstSheet: true });
+  nearYouButton: true, locationInvite: false, mapFirstSheet: true, walkRouteMap: true, photos: 'bundled' });
 
 (function () {
   // Mirrors CATEGORIES in js/config.js: page segment "writers-literature" → app slug "writers".
   var CATEGORY_SLUGS = ['writers', 'art', 'science', 'film-theatre', 'music',
     'politics', 'architecture', 'sport', 'other'];
-  var BUNDLED = { '': 1, 'index.html': 1, 'licences.html': 1 };
+  var BUNDLED = { '': 1, 'index.html': 1, 'licences.html': 1, 'photo-credits.html': 1 };
 
   function deepLink(parts) {
     if (parts[0] === 'plaques' && parts[1]) {

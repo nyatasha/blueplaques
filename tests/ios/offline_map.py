@@ -579,6 +579,10 @@ def build_old_release(rep, out, commit):
         return None
     try:
         shutil.copytree(os.path.join(ROOT, "node_modules"), os.path.join(wt, "node_modules"), symlinks=True)
+        # Gitignored inputs a later commit's build needs (the street map since 039c391, photos since Session 8).
+        for d in ("basemap", "photos"):
+            if os.path.isdir(os.path.join(ROOT, d)) and not os.path.exists(os.path.join(wt, d)):
+                shutil.copytree(os.path.join(ROOT, d), os.path.join(wt, d))
         b = run([sys.executable, os.path.join(wt, "scripts/ios/build_www.py")], cwd=wt)
         s = sh_node("npx cap sync ios", wt)
         open(os.path.join(out, "old-build-www-sync.log"), "w").write(b.stdout + b.stderr + s.stdout + s.stderr)

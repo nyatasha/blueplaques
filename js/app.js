@@ -22,6 +22,7 @@ import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilte
 import { initPlaqueSheet, openPlaque, renderPlaqueSheet, mapFirstSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
 import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
+import { getRouteMap, routeMapState } from './walk-route-map.js';
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
          walkProgress, walkProblems, stopIndex } from './walks.js';
 import { initMyLondon, renderMyLondon, showSegment } from './mylondon.js';
@@ -1350,6 +1351,8 @@ async function boot() {
     collect: (id, verified = false) => { handleCollect(state.byId.get(id), verified); },
     open: id => selectPlaque(id, { from: 'console' }),
     map: () => mapView.getMap(),
+    routeMap: getRouteMap,
+    route: routeMapState,
     verifyAnywhere: setVerifyAnywhere,
     backupUrl: () => backupUrl(state.saved),
     snapshot,

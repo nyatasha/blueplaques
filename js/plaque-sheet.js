@@ -17,6 +17,7 @@ import { icon, CATEGORY_ICON } from './icons.js';
 import { trackEvent } from './analytics.js';
 import { noteFor } from './celebrate.js';
 import { walksWithPlaque, walkProgress, formatWalkDistance, walkBySlug } from './walks.js';
+import { bundledPhotos, loadCredits, creditHtml, creditsLoaded } from './photos.js';
 
 let sheet, actions = {}, currentId = null;
 
@@ -32,6 +33,7 @@ function distanceTo(plaque) {
 const isNearby = distance => distance !== null && distance <= VERIFY_RADIUS_M;
 
 function photoBlock(plaque, kind) {
+  if (bundledPhotos()) return bundledPhotoBlock(plaque, kind);
   const width = kind === 'hero' ? 800 : 200;
   const src = thumbUrl(plaque.photo, width);
   const cls = kind === 'hero' ? 'pq-hero' : 'pq-thumb';
@@ -41,6 +43,30 @@ function photoBlock(plaque, kind) {
   }
   return `<img class="${cls}" src="${esc(src)}" alt="Blue plaque for ${esc(plaque.title)}"
             loading="lazy" decoding="async" onerror="this.remove()">`;
+}
+
+/**
+ * iOS app: the plaque's own bundled photo (photos/<id>.webp), decoded only when
+ * its card is drawn. The hero keeps the photo's proportions and shows all of
+ * it (the plaque is never cropped); its width and height come from the
+ * catalogue, so the card does not jump when it decodes. A missing or broken
+ * file removes the whole figure, credit included, and the card closes up
+ * around the name, address and actions. No plaque has a remote fallback.
+ */
+function bundledPhotoBlock(plaque, kind) {
+  if (!plaque.photo) return kind === 'hero' ? '' : `<div class="pq-thumb pq-thumb-fallback" aria-hidden="true">${icon('bookmark')}</div>`;
+  const [w, h] = plaque.photoSize || [];
+  const size = w && h ? ` width="${w}" height="${h}"` : '';
+  if (kind !== 'hero') {
+    return `<img class="pq-thumb" src="${esc(plaque.photo)}" alt="" decoding="async"${size}
+              data-photo-id="${esc(plaque.id)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pq-thumb pq-thumb-gone'}))">`;
+  }
+  return `<figure class="pq-photo" data-photo-id="${esc(plaque.id)}">
+      <img class="pq-hero pq-hero-full" src="${esc(plaque.photo)}" alt="Photo of the plaque for ${esc(plaque.title)}${
+        plaque.address ? `, ${esc(plaque.address)}` : ''}" loading="lazy" decoding="async"${size}
+           onerror="this.closest('figure').remove()">
+      <figcaption class="pq-photo-credit">${creditHtml(plaque.id, esc)}</figcaption>
+    </figure>`;
 }
 
 /** iOS app with the bundled street map: walk stops open collapsed over the map. */
@@ -253,6 +279,16 @@ export function renderPlaqueSheet(id = currentId) {
       ${collectionBlock(plaque)}
       ${linksBlock(plaque)}
     </div>`;
+
+  // Credits load on the first card; fill this one in when they arrive, unless
+  // another plaque has been opened meanwhile.
+  if (bundledPhotos() && plaque.photo && !creditsLoaded()) {
+    loadCredits().then(() => {
+      if (currentId !== plaque.id) return;
+      const cap = qs(`#plaque-body .pq-photo[data-photo-id="${CSS.escape(plaque.id)}"] .pq-photo-credit`);
+      if (cap) cap.innerHTML = creditHtml(plaque.id, esc);
+    });
+  }
 
   qs('#plaque-foot').innerHTML = actionsBlock(plaque, distance) + (
     isTarget && !isCollected(plaque.id)

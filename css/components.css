@@ -1233,3 +1233,111 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 
 /* Wider desktops get a roomier panel */
 @media (min-width: 1400px) { :root { --panel-w: 440px; } }
+
+/* ── Walk route overview (iOS app, LU_ENV.walkRouteMap; js/walk-route-map.js) ── */
+.walk-overview { margin-top: var(--sp-5); }
+.walk-overview-head h2 { margin: 0; }
+.walk-route-frame {
+  position: relative;
+  border-radius: var(--r-lg); overflow: hidden;
+  box-shadow: var(--sh-1);
+  margin-top: var(--sp-2);
+}
+.walk-route-map { height: min(46vh, 340px); min-height: 240px; background: #E8EAE6; }
+.walk-route-fit {
+  position: absolute; top: 10px; right: 10px; z-index: 800;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 var(--sp-3);
+  border-radius: var(--r-pill); background: rgba(255,255,255,.95); box-shadow: var(--sh-2);
+  font-size: var(--fs-sm); font-weight: 650; color: var(--ink-800);
+}
+.walk-route-fit svg { width: 16px; height: 16px; color: #C2185B; }
+.walk-route-key {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600);
+}
+.route-key-pin {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font-size: 11px; font-weight: 750; color: #fff; margin-left: 4px;
+}
+.route-key-line { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: #C2185B; margin-left: 8px; }
+
+.route-pin-wrap { background: none; border: 0; }
+.route-pin {
+  position: relative;
+  box-sizing: border-box; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #fff; color: #C2185B; border: 3px solid #C2185B;
+  font: 800 13px/1 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(20,32,43,.35);
+}
+.route-pin-start, .route-key-pin.route-pin-start { background: #C2185B; color: #fff; border-color: #fff; }
+.route-pin-finish, .route-key-pin.route-pin-finish { background: #14202B; color: #fff; border-color: #fff; }
+.route-pin-leader {
+  position: absolute; left: 15px; top: 14px; height: 2px; transform-origin: 0 50%;
+  background: #C2185B; box-shadow: 0 0 0 1px rgba(255,255,255,.8);
+}
+.route-pin-tag {
+  position: absolute; left: 50%; top: -19px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  font: 700 10px/1.4 -apple-system, system-ui, sans-serif; letter-spacing: .02em; color: #fff;
+  box-shadow: 0 1px 2px rgba(20,32,43,.3);
+}
+.route-pin-tag-start { background: #C2185B; }
+.route-pin-tag-finish { background: #14202B; }
+.route-pin-wrap.selected .route-pin { transform: scale(1.22); box-shadow: 0 0 0 4px var(--amber), 0 2px 6px rgba(20,32,43,.4); }
+.route-arrow-wrap { background: none; border: 0; pointer-events: none; }
+.route-arrow {
+  display: block; width: 0; height: 0; margin: 2px 0 0 2.5px;
+  border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+  border-left: 9px solid #C2185B; transform-origin: 4.5px 5px;
+  filter: drop-shadow(0 0 1.5px #fff);
+}
+.walk-route-map .leaflet-control-attribution { font-size: 10px !important; }
+/* The catalogue map lifts its credit above the tab bar; this map sits inside the page. */
+.walk-route-map .leaflet-bottom.leaflet-right { margin-bottom: 0; }
+.walk-stop.selected { box-shadow: 0 0 0 2px #C2185B, var(--sh-1); }
+.walk-stop.selected .walk-stop-num { background: #C2185B; color: #fff; }
+.walk-stop-num { position: relative; }
+.walk-stop-found {
+  position: absolute; right: -5px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--positive); color: #fff;
+}
+.walk-stop-found svg { width: 10px; height: 10px; }
+
+/* ── Bundled plaque photo + credit (iOS app, LU_ENV.photos; js/photos.js) ── */
+.pq-photo {
+  margin: 0 calc(var(--sp-5) * -1) var(--sp-4);
+  background: #EEF0EC;
+}
+.pq-hero.pq-hero-full {
+  width: 100%; height: auto; margin: 0;
+  aspect-ratio: auto;
+  max-height: min(58vh, 460px);
+  object-fit: contain;               /* the whole plaque, never cropped */
+  background: #EEF0EC;
+}
+.pq-photo-credit { padding: 0 var(--sp-5); background: var(--white); }
+.pq-photo-credit:empty { display: none; }
+.pq-credit { font-size: var(--fs-xs); color: var(--ink-500); }
+.pq-credit summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  min-height: var(--tap); cursor: pointer; list-style: none;
+}
+.pq-credit summary::-webkit-details-marker { display: none; }
+.pq-credit-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pq-credit-more { flex-shrink: 0; color: var(--blue); font-weight: 650; }
+.pq-credit[open] .pq-credit-sum { white-space: normal; }
+.pq-credit-body { padding-bottom: var(--sp-3); line-height: 1.5; color: var(--ink-600); overflow-wrap: anywhere; }
+.pq-credit-body p + p { margin-top: 4px; }
+.pq-credit-body a { color: var(--blue); }
+.pq-credit-offline { color: var(--ink-400); }
+.pq-thumb-gone { display: none; }
+
+/* Over a bundled photo the bare close cross can vanish (pale walls, dark brick): give it a disc. */
+.sheet:has(.pq-photo) .sheet-close {
+  border-radius: 50%;
+  background: rgba(250, 248, 243, .9);
+  color: var(--ink-700, #2B3440);
+  box-shadow: 0 1px 4px rgba(20, 32, 43, .25);
+}

@@ -110,6 +110,14 @@ function addBasemap(cfg) {
     map.attributionControl.addAttribution(cfg.attribution);
     return;
   }
+  basemapLayer(cfg, map);
+}
+
+/**
+ * Adds the configured basemap to `target`: the catalogue map, or the walk
+ * route overview (js/walk-route-map.js), which draws the same bundled file.
+ */
+export function basemapLayer(cfg, target) {
   if (cfg.kind === 'pmtiles') {
     const add = () => {
       const pm = window.protomapsL;
@@ -126,7 +134,7 @@ function addBasemap(cfg) {
         // Tiles outside the extract are never asked for.
         ...(cfg.bounds ? { bounds: L.latLngBounds(cfg.bounds) } : {}),
         attribution: cfg.attribution,
-      }).addTo(map);
+      }).addTo(target);
     };
     if (window.protomapsL) { add(); return; }
     const script = document.createElement('script');
@@ -141,9 +149,9 @@ function addBasemap(cfg) {
     maxNativeZoom: cfg.maxNativeZoom,
     detectRetina: false,
   };
-  L.tileLayer(cfg.url, { ...tileOptions, attribution: cfg.attribution }).addTo(map);
+  L.tileLayer(cfg.url, { ...tileOptions, attribution: cfg.attribution }).addTo(target);
   // Place names ride above the base so the grey canvas stays uncluttered.
-  if (cfg.labels) L.tileLayer(cfg.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(map);
+  if (cfg.labels) L.tileLayer(cfg.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(target);
 }
 
 export function initMap(handleSelect) {
