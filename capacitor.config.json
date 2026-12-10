@@ -5,5 +5,8 @@
   "loggingBehavior": "debug",
   "server": {
     "appStartPath": "blueplaques/index.html"
+  },
+  "ios": {
+    "backgroundColor": "#E8EAE6"
   }
 }
