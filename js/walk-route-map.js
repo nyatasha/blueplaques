@@ -88,12 +88,26 @@ function markerIcon(i, n, [dx, dy] = [0, 0]) {
   });
 }
 
-/** VoiceOver (and the UI tests) read the stop number and name, not just the digit. */
+/**
+ * VoiceOver (and the UI tests) read the stop number and name, not just the digit. The numbered
+ * circle is the button, so its focus frame is the circle; the leader line and Start/Finish tag
+ * are decoration (the label already says start or finish). Taps on the circle bubble to the
+ * marker, which selects the stop.
+ */
 function nameMarker(m) {
   const el = m.getElement();
   if (!el) return;
-  el.setAttribute('role', 'button');
-  el.setAttribute('aria-label', m._label);
+  el.setAttribute('role', 'presentation');
+  el.removeAttribute('title');
+  el.removeAttribute('aria-label');
+  el.removeAttribute('tabindex');      // focus lands on the circle; Enter bubbles to Leaflet's handler
+  const pin = el.querySelector('.route-pin');
+  if (pin) {
+    pin.setAttribute('role', 'button');
+    pin.setAttribute('tabindex', '0');
+    pin.setAttribute('aria-label', m._label);
+  }
+  el.querySelectorAll('.route-pin-leader, .route-pin-tag').forEach(x => x.setAttribute('aria-hidden', 'true'));
 }
 
 /** Arrowhead halfway along a leg, rotated to the leg's on-screen direction (Mercator keeps angles). */
@@ -153,8 +167,6 @@ function drawWalk(walk) {
   walk.stops.forEach((stop, i) => {
     const m = L.marker(points[i], {
       icon: markerIcon(i, n),
-      title: `Stop ${i + 1} of ${n}: ${stop.plaque.title}`,
-      alt: `Stop ${i + 1}: ${stop.plaque.title}`,
       riseOnHover: true,
       zIndexOffset: (n - i) * 10 + (i === 0 || i === n - 1 ? 500 : 0),
     });

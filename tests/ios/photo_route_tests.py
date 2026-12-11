@@ -322,11 +322,12 @@ def offline_pass(rep, out, expect, keep):
 def layout_pass(rep, out, expect, keep, size="accessibility-large"):
     o = os.path.join(out, "layout")
     os.makedirs(o, exist_ok=True)
-    base = dt.find_device("iPhone SE (3rd generation)")
-    if not base:
-        rep.check("layout", "iPhone SE (3rd generation) simulator available", False)
+    # Create the small iPhone from its device type (no SE simulator needs to exist beforehand).
+    _, _, runtime, _ = dt.find_device(dt.SIM_NAME)
+    devtype = "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation"
+    if devtype not in run(["xcrun", "simctl", "list", "devicetypes"]).stdout:
+        rep.check("layout", "iPhone SE (3rd generation) device type installed", False)
         return
-    _, _, runtime, devtype = base
     dev = f"LU-photos-SE-{datetime.datetime.now():%H%M%S}"
     udid = run(["xcrun", "simctl", "create", dev, devtype, runtime]).stdout.strip()
     try:
@@ -364,7 +365,8 @@ def main():
     expect = expectations()
     json.dump(expect, open(os.path.join(out, "expectations.json"), "w"), indent=2, ensure_ascii=False)
     rep.say(f"expectations: {json.dumps(expect, ensure_ascii=False)[:600]}…")
-    result["offline"] = offline_pass(rep, out, expect, keep)
+    if "--skip-offline" not in sys.argv:
+        result["offline"] = offline_pass(rep, out, expect, keep)
     if "--skip-layout" not in sys.argv:
         layout_pass(rep, out, expect, keep)
     if "--skip-update" not in sys.argv:

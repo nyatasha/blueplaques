@@ -169,17 +169,24 @@ def main():
         check("W5 zoomed in (some markers off-screen), Show full route brings all back",
               not all(z_in["inView"]) and all(st["inView"]), f"before={z_in['inView']} after={st['inView']}")
         # W7 open plaque details, then back to the walk
-        zoom_before = browser.evaluate("__lu.routeMap().getZoom()", False)
+        # Zoom in on stop 5 first, so "the view survived" means more than "still at the fitted zoom".
+        browser.evaluate("void __lu.routeMap().setZoom(16, {animate: false})", False)
+        time.sleep(0.8)
+        VIEW = "JSON.stringify({z: __lu.routeMap().getZoom(), c: __lu.routeMap().getCenter()})"
+        view_before = json.loads(browser.evaluate(VIEW, False))
         browser.evaluate("void document.querySelector('#walk-step [data-act=step-details]').click()", False)
         browser.wait_for("document.querySelector('#sheet-plaque.open') !== null", timeout=20)
         time.sleep(1.5)
-        browser.evaluate("void document.querySelector('[data-act=walk-back]')?.click()", False)
+        photo = browser.evaluate("(document.querySelector('#sheet-plaque .pq-hero-full') || {}).getAttribute?.('src') || ''", False)
+        browser.evaluate("void document.querySelector('#plaque-close').click()", False)
         time.sleep(1.2)
         st = browser.evaluate(STATE, False)
-        zoom_after = browser.evaluate("__lu.routeMap()?.getZoom()", False)
-        check("W7 plaque details → back to walk keeps stop 5 selected and the same zoom",
-              st and st["selected"] == "4" and st["card"] == f"Stop 5 of {n}" and zoom_after == zoom_before,
-              f"zoom {zoom_before}->{zoom_after} card={st and st['card']}")
+        view_after = json.loads(browser.evaluate(VIEW, False))
+        same_view = view_after["z"] == view_before["z"] == 16 and \
+            abs(view_after["c"]["lat"] - view_before["c"]["lat"]) < 1e-6 and abs(view_after["c"]["lng"] - view_before["c"]["lng"]) < 1e-6
+        check("W7 zoom 16 → plaque details (photo) → close: stop 5 still selected, same zoom and centre",
+              st and st["selected"] == "4" and st["card"] == f"Stop 5 of {n}" and same_view,
+              f"view {view_before}->{view_after} card={st and st['card']} photo={photo}")
         check("no page errors", not browser.evaluate("(window.__luErrors || []).length", False),
               str(browser.evaluate("(window.__luErrors || []).slice(0, 3)", False)))
     finally:

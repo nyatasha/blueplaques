@@ -59,7 +59,7 @@ extension LUUITests {
             check("\(c.key): credit line under the photo", false, "no \"Photo: \(c.creator)\"")
             return
         }
-        scrollIntoView(app, summary)
+        scrollIntoView(app, summary, dx: 0.025)
         check("\(c.key): credit names \(c.creator) and \(c.licence)", summary.label.contains(c.licence), summary.label)
         summary.tap()
         let body = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The links need a connection")).firstMatch
@@ -82,7 +82,7 @@ extension LUUITests {
         let shown = img.waitForExistence(timeout: 10)
         print("LU_UI metric photo_visible_s \(c.key) \(String(format: "%.2f", Date().timeIntervalSince(t0)))")
         check("\(c.key): photo of \(c.title) shown", shown, img.exists ? img.label : "none")
-        if img.exists { scrollIntoView(app, img); usleep(500_000) }
+        if img.exists { scrollIntoView(app, img, dx: 0.025); usleep(500_000) }
         if img.exists && img.frame.minY < 0 {
             // A tall photo under the walk strip: drag back so all of it is on screen.
             let s = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
@@ -147,7 +147,7 @@ extension LUUITests {
         tapSettled(card)
         let s0 = e.walk.stops[0], s1 = e.walk.stops[1]
         let details = labelled(web.buttons, "==", "Plaque details: \(s0.title)")
-        scrollIntoView(app, details)
+        scrollIntoView(app, details, dx: 0.025)
         tapSettled(details)
         expandCard(web, s0.title)
         let c0 = PhotoCase(key: "walk-stop1", id: s0.id, title: s0.title, query: "", address: s0.address, creator: "", licence: "")
@@ -156,12 +156,16 @@ extension LUUITests {
         photoShot(app, web, "PH1-walk-stop1", c0)
         let next = labelled(web.buttons, "==", "Next stop: \(s1.title)")
         check("sheet Next stop", next.waitForExistence(timeout: 10))
+        // Read the stop-1 photo's frame now: once Next is tapped it is (rightly) gone.
+        let f0 = i0.exists ? i0.frame : .zero
         next.tap()
         // As fast as XCUITest can: the frame right after the switch.
         let c1 = PhotoCase(key: "walk-stop2", id: s1.id, title: s1.title, query: "", address: s1.address, creator: "", licence: "")
         shot(app, "PH1-walk-switch-immediate")
-        print("LU_UI photo PH1-walk-switch-immediate id=\(s1.id) prev=\(s0.id) frame=\(Int(i0.frame.minX)),\(Int(i0.frame.minY)),\(Int(i0.frame.width)),\(Int(i0.frame.height)) scale=\(app.screenshot().image.scale)")
+        print("LU_UI photo PH1-walk-switch-immediate id=\(s1.id) prev=\(s0.id) frame=\(Int(f0.minX)),\(Int(f0.minY)),\(Int(f0.width)),\(Int(f0.height)) scale=\(app.screenshot().image.scale)")
         check("sheet moved to stop 2", labelled(web.buttons, "CONTAINS[c]", "Stop 2 of \(e.walk.stops.count)").waitForExistence(timeout: 15))
+        // A walk stop opens collapsed over the map (Session 7c); its full photo is one tap away.
+        expandCard(web, s1.title)
         let i1 = photoImage(web, s1.title)
         check("walk stop 2: \(s1.title) photo", i1.waitForExistence(timeout: 10))
         check("walk stop 1 photo gone", !photoImage(web, s0.title).exists)
@@ -173,9 +177,18 @@ extension LUUITests {
 
     // MARK: WR1 — walk route overview
 
+    /// The numbered circles on the route map (buttons "Stop i of n: Title"). Buttons only: the
+    /// screen reader's announcement region also says "Stop 3 of 8: …" and is not a marker.
     func routePins(_ web: XCUIElement, of n: Int) -> [XCUIElement] {
-        web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stop ' AND label CONTAINS %@", " of \(n): "))
+        web.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop ' AND label CONTAINS %@", " of \(n): "))
             .allElementsBoundByIndex.filter { $0.exists }
+    }
+
+    /// How many of the route's markers sit inside the map as it is on screen now (the page may
+    /// have scrolled since the map's frame was last read).
+    func pinsInView(_ web: XCUIElement, _ map: XCUIElement, of n: Int) -> Int {
+        let mf = map.frame
+        return routePins(web, of: n).filter { mf.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.count
     }
 
     func testWR1WalkRoute() throws {
@@ -191,7 +204,7 @@ extension LUUITests {
         check("overview labelled Stop order", head.waitForExistence(timeout: 15))
         let note = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lines show visit order")).firstMatch
         check("note: Lines show visit order.", note.exists)
-        scrollIntoView(app, head)
+        scrollIntoView(app, head, dx: 0.025)
         sleep(3)
         let pins = routePins(web, of: n)
         check("map shows \(n) numbered stops", pins.count == n, pins.map { $0.label }.joined(separator: " | "))
@@ -211,28 +224,28 @@ extension LUUITests {
         sleep(1)
         check("map tap → card Stop 2 of \(n)", labelled(web.staticTexts, "==[c]", "Stop 2 of \(n)").waitForExistence(timeout: 8))
         check("card shows stop 2 name", labelled(web.staticTexts, "==", w.stops[1].title).exists, w.stops[1].title)
-        scrollIntoView(app, head)
+        scrollIntoView(app, head, dx: 0.025)
         sleep(1)
         shot(app, "WR1-2-stop2-selected")
         // Next → stop 3.
         let next = labelled(web.buttons, "==", "Next stop: \(w.stops[2].title)")
-        scrollIntoView(app, next)
+        scrollIntoView(app, next, dx: 0.025)
         tapSettled(next)
         check("Next → card Stop 3 of \(n)", labelled(web.staticTexts, "==[c]", "Stop 3 of \(n)").waitForExistence(timeout: 8))
         check("stop 3 address on the card", labelled(web.staticTexts, "==", w.stops[2].address).exists, w.stops[2].address)
-        scrollIntoView(app, head)
+        scrollIntoView(app, head, dx: 0.025)
         sleep(1)
         shot(app, "WR1-3-stop3-selected")
         // Zoom the route map in before leaving, to see that the view survives.
         let mapEl = frame.exists ? frame : web
         mapEl.pinch(withScale: 2.2, velocity: 1.5)
         sleep(2)
-        let before = routePins(web, of: n).filter { mf.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.count
+        let before = pinsInView(web, frame, of: n)
         shot(app, "WR1-4-zoomed-in")
         print("LU_UI info pins in view after zoom-in: \(before)/\(n)")
         // Stop 3's plaque photo, then back to the walk.
         let details = labelled(web.buttons, "==", "Plaque details: \(w.stops[2].title)")
-        scrollIntoView(app, details)
+        scrollIntoView(app, details, dx: 0.025)
         tapSettled(details)
         expandCard(web, w.stops[2].title)
         let c3 = PhotoCase(key: "walk-stop3", id: w.stops[2].id, title: w.stops[2].title, query: "", address: w.stops[2].address,
@@ -243,32 +256,33 @@ extension LUUITests {
         check("plaque card offers the way back to the walk", back.exists)
         tapSettled(back)
         check("back on the walk at Stop 3 of \(n)", labelled(web.staticTexts, "==[c]", "Stop 3 of \(n)").waitForExistence(timeout: 10))
-        scrollIntoView(app, head)
+        scrollIntoView(app, head, dx: 0.025)
         sleep(2)
-        let after = routePins(web, of: n).filter { mf.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.count
+        let after = pinsInView(web, frame, of: n)
         check("route zoom kept after the plaque card (same markers in view)", after == before, "\(before) before, \(after) after")
         shot(app, "WR1-6-back-on-walk")
         // Show full route.
         tapSettled(fit)
         sleep(2)
-        let all = routePins(web, of: n).filter { mf.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.count
+        let all = pinsInView(web, frame, of: n)
         check("Show full route: every stop back in view", all == n, "\(all)/\(n)")
         shot(app, "WR1-7-full-route-again")
         // Another walk.
         let backAll = labelled(web.buttons, "CONTAINS", "All walks")
-        scrollIntoView(app, backAll)
+        scrollIntoView(app, backAll, dx: 0.025)
         tapSettled(backAll)
         let card2 = labelled(web.links, "CONTAINS", e.other.name)
         check("walk card \(e.other.name)", card2.waitForExistence(timeout: 15))
         tapSettled(card2)
         let head2 = labelled(web.staticTexts, "==[c]", "Stop order")
         check("other walk overview", head2.waitForExistence(timeout: 15))
-        scrollIntoView(app, head2)
+        scrollIntoView(app, head2, dx: 0.025)
         sleep(3)
         let m = e.other.stops.count
         let pins2 = routePins(web, of: m)
         let old = routePins(web, of: n).filter { p in !pins2.contains { $0.label == p.label } }
-        let in2 = pins2.filter { mf.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        let mf2 = frame.frame
+        let in2 = pins2.filter { mf2.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
         check("\(e.other.name): \(m) markers, all in view", pins2.count == m && in2.count == m, "\(pins2.count) markers, \(in2.count) in view")
         check("no markers left from \(w.name)", old.isEmpty, old.map { $0.label }.joined(separator: " | "))
         shot(app, "WR1-8-other-walk")
@@ -310,7 +324,7 @@ extension LUUITests {
         tapSettled(labelled(web.links, "CONTAINS", w.name))
         let head = labelled(web.staticTexts, "==[c]", "Stop order")
         check("\(tag): overview", head.waitForExistence(timeout: 15))
-        scrollIntoView(app, head)
+        scrollIntoView(app, head, dx: 0.025)
         sleep(3)
         let fit = labelled(web.buttons, "CONTAINS", "Show full route")
         check("\(tag): Show full route reachable", fit.exists && fit.isHittable, frameText(fit.frame))
@@ -324,10 +338,10 @@ extension LUUITests {
         let cur = labelled(web.staticTexts, "==[c]", "Stop 2 of \(n)")
         check("\(tag): current stop readable", cur.waitForExistence(timeout: 8))
         let nextLine = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Next:' OR label CONTAINS %@", w.stops[2].title)).firstMatch
-        scrollIntoView(app, cur)
+        scrollIntoView(app, cur, dx: 0.025)
         check("\(tag): next stop named", nextLine.exists)
         let nextBtn = labelled(web.buttons, "==", "Next stop: \(w.stops[2].title)")
-        scrollIntoView(app, nextBtn)
+        scrollIntoView(app, nextBtn, dx: 0.025)
         check("\(tag): Next reachable", nextBtn.exists && nextBtn.isHittable, frameText(nextBtn.frame))
         shot(app, "\(tag)-2-current-next")
         if let c = e.cases.first {
