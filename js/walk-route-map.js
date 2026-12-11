@@ -36,6 +36,7 @@ const NUDGES = [[0, 0], [32, 0], [-32, 0], [0, -32], [0, 32], [28, -28], [-28, -
   [60, 0], [-60, 0], [0, -60], [0, 60]];
 
 let map = null;
+let baseLayer = null;   // the street map under the route; dropped while the overview is off screen
 let container = null;
 let layer = null;        // markers + line of the walk on show
 let shownSlug = null;
@@ -65,6 +66,8 @@ function createMap() {
   }).setView([51.5, -0.12], 13);
   map.on('zoomend', declutter);
   map.attributionControl.setPrefix(false);
+  // basemapLayer may add its layer asynchronously; keep a handle so it can be released.
+  map.on('layeradd', e => { if (e.layer instanceof L.GridLayer) baseLayer = e.layer; });
   basemapLayer(basemap, map);
   layer = L.layerGroup().addTo(map);
   container.style.cssText = '';
@@ -202,6 +205,7 @@ export function mountRouteMap(slot, walk, index, handleSelect) {
   onSelect = handleSelect || onSelect;
   if (!map) createMap();
   slot.replaceWith(container);
+  if (baseLayer && !map.hasLayer(baseLayer)) baseLayer.addTo(map);
   map.invalidateSize({ animate: false });
   if (shownSlug !== walk.slug) {
     drawWalk(walk);
@@ -235,6 +239,15 @@ function markSelected() {
 }
 
 /** The tab became visible again: Leaflet must re-measure, the camera stays. */
+/**
+ * The overview is off screen (another tab, the walks list, a plaque card): release the street
+ * map's rendered tiles (about 20 MB of canvas at 3×) so they do not add to the main map's.
+ * The map object stays, so the view the person left is the view they come back to.
+ */
+export function suspendRouteMap() {
+  if (map && baseLayer && map.hasLayer(baseLayer)) map.removeLayer(baseLayer);
+}
+
 export function refreshRouteMap() { map?.invalidateSize({ animate: false }); }
 
 export const getRouteMap = () => map;

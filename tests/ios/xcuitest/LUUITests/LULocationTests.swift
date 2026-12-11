@@ -346,7 +346,7 @@ extension LUUITests {
         check("stop card", stop1.waitForExistence(timeout: 20))
         let next = labelled(web.buttons, "BEGINSWITH", "Next stop:")
         let details = labelled(web.buttons, "BEGINSWITH", "Plaque details:")
-        scrollIntoView(app, next)
+        scrollIntoView(app, next, dx: 0.025)   // beside the walk route map, which pans under a drag
         settle(next)
         let tabNow = labelled(web.buttons, "==", "Walks").frame.minY
         for (name, el) in [("Next", next), ("Plaque details", details)] {
@@ -360,7 +360,7 @@ extension LUUITests {
         let stop2 = labelled(web.staticTexts, "==[c]", "Stop 2 of \(e.walkStops)")
         check("Next moves to stop 2", stop2.waitForExistence(timeout: 15))
         let prev = labelled(web.buttons, "BEGINSWITH", "Previous stop:")
-        scrollIntoView(app, prev)
+        scrollIntoView(app, prev, dx: 0.025)   // beside the walk route map, which pans under a drag
         settle(prev)
         check("walk control \"Previous\" wholly on screen, tappable, above the tab bar",
               prev.exists && prev.isHittable && win.contains(prev.frame)

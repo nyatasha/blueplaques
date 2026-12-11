@@ -22,7 +22,7 @@ import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilte
 import { initPlaqueSheet, openPlaque, renderPlaqueSheet, mapFirstSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
 import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
-import { getRouteMap, routeMapState } from './walk-route-map.js';
+import { getRouteMap, routeMapState, suspendRouteMap } from './walk-route-map.js';
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
          walkProgress, walkProblems, stopIndex } from './walks.js';
 import { initMyLondon, renderMyLondon, showSegment } from './mylondon.js';
@@ -65,6 +65,7 @@ function setTab(tab, { track = true } = {}) {
   document.body.dataset.tab = tab;
 
   qs('#screen-walks').hidden = tab !== 'walks';
+  if (tab !== 'walks') suspendRouteMap();
   qs('#screen-quest').hidden = tab !== 'quest';
   qs('#screen-mylondon').hidden = tab !== 'mylondon';
   document.querySelectorAll('.tab').forEach(el => {

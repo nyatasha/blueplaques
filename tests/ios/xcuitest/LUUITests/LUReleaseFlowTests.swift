@@ -127,7 +127,7 @@ extension LUUITests {
         tapSettled(card)
         let stop1 = labelled(web.staticTexts, "==[c]", "Stop 1 of \(e.walkStops)")
         check("walk opens at stop 1", stop1.waitForExistence(timeout: 30))
-        scrollIntoView(app, stop1)
+        scrollIntoView(app, stop1, dx: 0.025)   // beside the walk route map, which pans under a drag
         let a1 = readAfter("Address", in: web)
         check("stop 1 is \(e.first.title)", labelled(web.staticTexts, "==", e.first.title).exists && a1 == e.first.address,
               "address \"\(a1 ?? "nil")\"")

@@ -15,7 +15,7 @@ import { qs, esc, delegate, plaqueRow, opensElsewhere, fmtNumber,
          toast, announce } from './ui.js';
 import { icon } from './icons.js';
 import { trackEvent } from './analytics.js';
-import { routeMapEnabled, mountRouteMap, selectStop, showFullRoute, routeOverviewHtml } from './walk-route-map.js';
+import { routeMapEnabled, mountRouteMap, selectStop, showFullRoute, routeOverviewHtml, suspendRouteMap } from './walk-route-map.js';
 
 let handlers = {};
 let openSlug = null;
@@ -346,6 +346,7 @@ export function renderWalks() {
 
 export function showWalk(slug) {
   openSlug = walkBySlug(slug) ? slug : null;
+  if (!openSlug) suspendRouteMap();      // back to the list of walks
   if (openSlug) trackEvent('walk_opened', { walk: openSlug });
   renderWalks();
   qs('#screen-walks')?.scrollTo({ top: 0 });
