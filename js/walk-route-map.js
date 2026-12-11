@@ -9,8 +9,8 @@
  *   - One straight polyline joins stop 1 → 2 → … → N in the authored order.
  *     There is no verified walking-route geometry in the project, so the line
  *     shows visit order, not streets ("Lines show visit order.").
- *   - Start and finish markers are distinct (filled route colour / dark ink,
- *     with a "Start" / "Finish" tag); small arrowheads on each leg show the
+ *   - Start and finish markers are distinct by shape and label (filled circle /
+ *     filled rounded square, with a "Start" / "Finish" tag); small arrowheads on each leg show the
  *     direction where a route doubles back.
  *   - The Leaflet map is created once and its container is re-attached each
  *     time the walk screen re-renders, so the camera survives a redraw, a trip
@@ -25,8 +25,8 @@ import { basemapLayer } from './map.js';
 
 export const routeMapEnabled = () => !!globalThis.LU_ENV?.walkRouteMap && activeBasemap().kind === 'pmtiles';
 
-/** Route colour: magenta reads against grey streets, green parks, the blue Thames and the blue plaque pins. */
-export const ROUTE_COLOUR = '#C2185B';
+/** Route colour: dark navy, ≥ 8:1 against the map's streets, parks and Thames; darker than the plaque-pin blue. */
+export const ROUTE_COLOUR = '#1C2556';
 /** Room for the numbered markers, the Show full route button and the credit line. */
 const FIT = { paddingTopLeft: [46, 60], paddingBottomRight: [46, 40], maxZoom: 17, animate: false };
 /** Markers closer than this on screen are nudged apart so each stays tappable. */

@@ -1251,7 +1251,7 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   border-radius: var(--r-pill); background: rgba(255,255,255,.95); box-shadow: var(--sh-2);
   font-size: var(--fs-sm); font-weight: 650; color: var(--ink-800);
 }
-.walk-route-fit svg { width: 16px; height: 16px; color: #C2185B; }
+.walk-route-fit svg { width: 16px; height: 16px; color: #1C2556; }
 .walk-route-key {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
   margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600);
@@ -1260,22 +1260,23 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   font-size: 11px; font-weight: 750; color: #fff; margin-left: 4px;
 }
-.route-key-line { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: #C2185B; margin-left: 8px; }
+.route-key-line { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: #1C2556; margin-left: 8px; }
 
 .route-pin-wrap { background: none; border: 0; }
 .route-pin {
   position: relative;
   box-sizing: border-box; display: grid; place-items: center;
   width: 30px; height: 30px; border-radius: 50%;
-  background: #fff; color: #C2185B; border: 3px solid #C2185B;
+  background: #fff; color: #1C2556; border: 3px solid #1C2556;
   font: 800 13px/1 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 3px rgba(20,32,43,.35);
 }
-.route-pin-start, .route-key-pin.route-pin-start { background: #C2185B; color: #fff; border-color: #fff; }
-.route-pin-finish, .route-key-pin.route-pin-finish { background: #14202B; color: #fff; border-color: #fff; }
+.route-pin-start, .route-key-pin.route-pin-start { background: #1C2556; color: #fff; border-color: #fff; }
+.route-pin-finish, .route-key-pin.route-pin-finish { background: #1C2556; color: #fff; border-color: #fff; border-radius: 7px; }
+.route-key-pin.route-pin-finish { border-radius: 5px; }
 .route-pin-leader {
   position: absolute; left: 15px; top: 14px; height: 2px; transform-origin: 0 50%;
-  background: #C2185B; box-shadow: 0 0 0 1px rgba(255,255,255,.8);
+  background: #1C2556; box-shadow: 0 0 0 1px rgba(255,255,255,.8);
 }
 .route-pin-tag {
   position: absolute; left: 50%; top: -19px; transform: translateX(-50%);
@@ -1283,21 +1284,21 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   font: 700 10px/1.4 -apple-system, system-ui, sans-serif; letter-spacing: .02em; color: #fff;
   box-shadow: 0 1px 2px rgba(20,32,43,.3);
 }
-.route-pin-tag-start { background: #C2185B; }
-.route-pin-tag-finish { background: #14202B; }
+.route-pin-tag-start { background: #1C2556; }
+.route-pin-tag-finish { background: #1C2556; }
 .route-pin-wrap.selected .route-pin { transform: scale(1.22); box-shadow: 0 0 0 4px var(--amber), 0 2px 6px rgba(20,32,43,.4); }
 .route-arrow-wrap { background: none; border: 0; pointer-events: none; }
 .route-arrow {
   display: block; width: 0; height: 0; margin: 2px 0 0 2.5px;
   border-top: 5px solid transparent; border-bottom: 5px solid transparent;
-  border-left: 9px solid #C2185B; transform-origin: 4.5px 5px;
+  border-left: 9px solid #1C2556; transform-origin: 4.5px 5px;
   filter: drop-shadow(0 0 1.5px #fff);
 }
 .walk-route-map .leaflet-control-attribution { font-size: 10px !important; }
 /* The catalogue map lifts its credit above the tab bar; this map sits inside the page. */
 .walk-route-map .leaflet-bottom.leaflet-right { margin-bottom: 0; }
-.walk-stop.selected { box-shadow: 0 0 0 2px #C2185B, var(--sh-1); }
-.walk-stop.selected .walk-stop-num { background: #C2185B; color: #fff; }
+.walk-stop.selected { box-shadow: 0 0 0 2px #1C2556, var(--sh-1); }
+.walk-stop.selected .walk-stop-num { background: #1C2556; color: #fff; }
 .walk-stop-num { position: relative; }
 .walk-stop-found {
   position: absolute; right: -5px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%;

@@ -108,9 +108,14 @@ def main():
                   f"got={st['numbers']}")
             check(f"W2 {slug}: one line through all {n} stops in authored order, ending at the last",
                   st["line"] == expect_line and st["paths"] == 1, f"paths={st['paths']}")
-            check(f"W3 {slug}: distinct start/finish, whole route in view on first open",
+            looks = browser.evaluate("JSON.stringify([...document.querySelectorAll('#walk-route-map .route-pin-start, "
+                                     "#walk-route-map .route-pin-finish')].map(e => { const c = getComputedStyle(e); "
+                                     "return [c.borderTopLeftRadius, c.backgroundColor]; }))", False)
+            looks = json.loads(looks)
+            check(f"W3 {slug}: distinct start/finish (shape), whole route in view on first open",
                   "route-pin-start" in st["classes"][0] and "route-pin-finish" in st["classes"][-1]
-                  and all(st["inView"]), f"inView={st['inView']}")
+                  and len(looks) == 2 and looks[0][0] != looks[1][0] and all(st["inView"]),
+                  f"inView={st['inView']} start/finish={looks}")
             if prev:
                 check(f"W6 {slug}: nothing left from {prev}", st["state"]["markers"] == n
                       and st["allPaths"] == 2, f"markers={st['state']['markers']} paths={st['allPaths']}")
