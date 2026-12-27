@@ -50,12 +50,12 @@
       "area": "Chelsea, SW3 & SW10",
       "icon": "palette",
       "tagline": "Oscar Wilde, Bob Marley and a mile of the Thames.",
-      "intro": "Cheyne Walk and the streets running off it hold one of the finest runs of plaques in London, and they sit almost in a straight line along the river. This walk covers a mile between Tite Street, where Oscar Wilde wrote his plays and was arrested, and the far end of Cheyne Walk. On the way it passes the house Bob Marley rented while recording Exodus, the room where penicillin's discoverer lived, and the stretch of riverfront that Whistler painted.",
+      "intro": "Cheyne Walk and the streets running off it hold one of the finest runs of plaques in London, and they sit almost in a straight line along the river. This walk covers a mile between Tite Street, where Oscar Wilde made his home in January 1885, and the far end of Cheyne Walk. On the way it passes the house Bob Marley rented while recording Exodus, the room where penicillin's discoverer lived, and the stretch of riverfront that Whistler painted.",
       "startHint": "Start near Sloane Square; finish near Chelsea Harbour or walk back along the Embankment.",
       "stops": [
         {
           "id": "287",
-          "note": "Wilde lived at 34 Tite Street from 1884 until 1895, wrote The Importance of Being Earnest here, and was arrested here."
+          "note": "Wilde moved into this house, now numbered 34 Tite Street, in January 1885. He was arrested at the Cadogan Hotel in April 1895."
         },
         {
           "id": "63",

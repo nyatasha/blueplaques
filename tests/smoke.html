@@ -84,7 +84,7 @@ if (lu) {
   check('no error card rendered', !doc.body.textContent.includes("Couldn't load"));
 
   const total = lu.state.plaques.length;
-  check('dataset loaded', total > 900, `${total} plaques`);
+  eq('dataset loaded', total, 1001);
   eq('counter shows zero of the full dataset', q('#counter-value').textContent.replace(/\s+/g, ' ').trim(), `0 / ${total.toLocaleString('en-GB')}`);
   check('map count pill populated', /discoveries/.test(q('#map-count').textContent));
   eq('total-count in the crawlable About copy', q('#total-count').textContent, total.toLocaleString('en-GB'));
@@ -94,7 +94,19 @@ if (lu) {
   await until(() => qa('.leaflet-marker-icon').length > 10);
   check('markers or clusters rendered', qa('.leaflet-marker-icon').length > 10, `${qa('.leaflet-marker-icon').length} icons`);
   check('tiles requested', qa('.leaflet-tile').length > 0, `${qa('.leaflet-tile').length} tiles`);
-  check('tile source needs no API key', !qa('.leaflet-tile').some(t => /cartocdn/.test(t.src)));
+  // tests/cdp.py swaps tiles for a local image and records what was asked for.
+  const tileUrls = win.__tileRequests || [];
+  check('every tile uses the exact OpenStreetMap URL',
+        tileUrls.length > 0 && tileUrls.every(u => /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/.test(u)), tileUrls[0]);
+  await until(() => qa('.leaflet-tile-loaded').length > 0);
+  check('tiles render', qa('.leaflet-tile-loaded').length > 0);
+  const credit = q('.leaflet-control-attribution');
+  const osmLink = credit?.querySelector('a[href="https://www.openstreetmap.org/copyright"]');
+  eq('the map credits OpenStreetMap with a link', osmLink?.textContent, 'OpenStreetMap contributors');
+  const osmBox = osmLink?.getBoundingClientRect();
+  check('the map credit is on top and not cut off',
+        !!osmBox && doc.elementFromPoint(osmBox.left + osmBox.width / 2, osmBox.top + osmBox.height / 2) === osmLink
+        && credit.scrollWidth <= credit.clientWidth && osmBox.left >= 0 && osmBox.right <= 390);
   eq('category chips rendered', qa('#chips .chip').length, 10);
   eq('first chip is All and is active', q('#chips .chip').getAttribute('aria-pressed'), 'true');
 
@@ -186,7 +198,7 @@ if (lu) {
   await until(() => !q('#screen-walks').hidden);
   check('walks screen shows', !q('#screen-walks').hidden);
   const walkCards = qa('#walks-body .walk-card');
-  check('walks are listed', walkCards.length >= 3, `${walkCards.length} walks`);
+  eq('all four walks are listed', walkCards.length, 4);
   check('every walk card is an anchor to its own page',
         walkCards.every(c => c.tagName === 'A' &&
           /^walks\/[a-z0-9-]+\/$/.test(c.getAttribute('href'))),
@@ -370,6 +382,9 @@ if (lu) {
 
   check('crawlable About copy is in the DOM', doc.getElementById('about-content').textContent.length > 900);
   check('OpenPlaques attributed', /OpenPlaques/.test(doc.getElementById('about-content').textContent));
+  check('Sources credits OpenStreetMap and no former tile provider',
+        !!q('#about-content a[href="https://www.openstreetmap.org/copyright"]')
+        && !/CARTO|Esri/.test(doc.getElementById('about-content').textContent));
   check('not claiming to be English Heritage',
         /not affiliated/.test(doc.getElementById('about-content').textContent));
   q('#about-open').click();

@@ -478,10 +478,11 @@ Two things are deliberately left unset, each in one documented place:
   the visitor's device, so the site needs no consent banner. The event taxonomy
   and how each success metric is derived are in `docs/analytics-plan.md`.
   No product code names a provider — everything calls `trackEvent(name, props)`.
-- **Basemap** — `BASEMAP` in `js/config.js`. Defaults to Esri's Light Gray
-  Canvas, which needs no API key. CARTO Positron now watermarks every tile
-  requested without a key; the comment there explains how to switch back if
-  you register one.
+- **Basemap** — `BASEMAP` in `js/config.js`. Uses OpenStreetMap's standard
+  tiles, which need no API key, under the
+  [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+  The smoke suite replaces the tiles with a local image, so test runs never
+  contact the tile server.
 
 ---
 
@@ -500,8 +501,9 @@ regenerate them with `python3 scripts/generate_seo_pages.py` whenever
 
 Plaque data from [OpenPlaques](https://openplaques.org) (public domain).
 Fame tiers derived from Wikipedia monthly pageview counts.
-Map tiles © [Esri](https://www.esri.com), HERE, Garmin and
-© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Map data
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL;
+map images from OpenStreetMap.
 
 London Uncovered is an independent project and is not affiliated with or
 endorsed by English Heritage.

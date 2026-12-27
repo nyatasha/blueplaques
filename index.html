@@ -77,7 +77,7 @@
   </script>
   <!--/gen:jsonld-->
 
-  <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin>
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="css/tokens.css">
@@ -350,15 +350,17 @@
            search and a link to every plaque's page.</p>
 
         <h2>Privacy</h2>
-        <p>Location is only requested when you tap a location button, is used solely to show discoveries around you,
-           and never leaves your device. No coordinates are stored or sent anywhere. Your collection lives in this
+        <p>Location is only requested when you tap a location button, and is used in your browser to show
+           discoveries around you. We do not store your coordinates or receive them. The map images come from
+           OpenStreetMap, whose servers see your IP address, this site's address and which map area you are viewing,
+           including the area around you if the map is centred on your location. Your collection lives in this
            browser's local storage.</p>
 
         <h2>Sources</h2>
         <p>Plaque data from <a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>
-           (public domain). Fame tiers are derived from Wikipedia monthly pageview counts. Map tiles
-           &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
-           contributors and <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>.
+           (public domain). Fame tiers are derived from Wikipedia monthly pageview counts. Map data
+           &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap
+           contributors</a>, available under the Open Database License; map images from OpenStreetMap.
            London Uncovered is an independent project and is not affiliated with or endorsed by English Heritage.</p>
       </div>
       <button type="button" id="reset-progress" class="btn btn-ghost btn-block btn-sm"

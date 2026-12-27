@@ -135,30 +135,23 @@ export const LABEL_MIN_ZOOM = 15;
 
 /**
  * ── BASEMAP CONFIGURATION POINT ──────────────────────────────────────────
- * Esri's Light Gray Canvas: a restrained light basemap that needs no API key
- * and lets the blue markers carry the page. Street data is cached to zoom 16,
- * so Leaflet upscales beyond that (`maxNativeZoom`).
- *
- * CARTO Positron — which this project used previously — now stamps
- * "API KEY REQUIRED" across every tile requested without a key. To go back to
- * it, register a free key at carto.com and replace `url` with:
- *
- *   https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?api_key=KEY
- *
- * and set `subdomains: 'abcd'`, `labels: null`, `maxNativeZoom: 19`.
+ * OpenStreetMap's standard tiles: no key and no account, under the policy at
+ * https://operations.osmfoundation.org/policies/tiles/. It asks for this exact
+ * URL, a visible linked credit on the map, the browser's normal Referer and
+ * caching, and no bulk, prefetched or offline downloads. It is a best-effort
+ * service that can be withdrawn, so the provider is only ever named here, in
+ * the preconnect hint and in the About copy (index.html).
  * ─────────────────────────────────────────────────────────────────────────
  */
 export const BASEMAP = {
-  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  labels: null,          // place names are part of the tiles
   subdomains: '',
-  maxNativeZoom: 16,
+  maxNativeZoom: 19,
   maxZoom: 18,
-  // Kept to one line so it never collides with the map controls; the full
-  // credit, including HERE and Garmin, is in the About sheet.
+  // Kept to one line so it never collides with the map controls.
   attribution:
-    '&copy; <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · ' +
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ' +
     '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
 };
 

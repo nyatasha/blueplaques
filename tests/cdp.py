@@ -104,7 +104,7 @@ class WS:
 # ── Chrome session ───────────────────────────────────────────────────────────
 
 class Chrome:
-    def __init__(self, width=390, height=844, port=0, scratch=None):
+    def __init__(self, width=390, height=844, port=0, scratch=None, extra_args=()):
         # Port 0 lets Chrome choose, and we read back the one it took from
         # DevToolsActivePort. A fixed port is a trap: a browser left running by
         # an earlier run keeps holding it, the new Chrome cannot bind, and we
@@ -126,7 +126,7 @@ class Chrome:
              "--disable-backgrounding-occluded-windows",
              "--disable-renderer-backgrounding",
              f"--remote-debugging-port={port}", f"--user-data-dir={self.scratch}",
-             f"--window-size={width},{height}", "about:blank"],
+             f"--window-size={width},{height}", *extra_args, "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         self.port = self._read_devtools_port() if port == 0 else port
@@ -251,9 +251,34 @@ def pick_dense_plaque():
     return best
 
 
+TILE_HOST = "tile.openstreetmap.org"
+
+# Swaps every map tile for a local image and records the URL the app asked for,
+# so automated runs exercise the map without loading a public tile server.
+MOCK_TILES = r"""
+(() => {
+  const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  const svg = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path d="M0 0h256v256H0z" fill="#e8eae6" stroke="#b9c0b4"/></svg>');
+  window.__tileRequests = [];
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) {
+    // By URL shape, not class: Leaflet sets src before it adds the tile class.
+    if (/^https?:.*\/\d+\/\d+\/\d+/.test(v)) {
+      window.__tileRequests.push(String(v));
+      v = svg;
+    }
+    d.set.call(this, v);
+  } });
+})();
+"""
+
+
 def run_smoke(port):
-    browser = Chrome(width=390, height=900)
+    # The resolver rule is the backstop: a tile the mock missed fails, not fetches.
+    browser = Chrome(width=390, height=900,
+                     extra_args=[f"--host-resolver-rules=MAP {TILE_HOST} ~NOTFOUND"])
     try:
+        browser.call("Page.addScriptToEvaluateOnNewDocument", {"source": MOCK_TILES})
         pid, lat, lng = pick_dense_plaque()
         browser.grant_geolocation(f"http://localhost:{port}", lat, lng)
         browser.navigate(f"http://localhost:{port}/tests/smoke.html#geo={pid}")
