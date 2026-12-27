@@ -8,7 +8,7 @@
 
 import { progress, state } from './state.js';
 import { evaluate as evaluateAchievements } from './achievements.js';
-import { qs, esc, delegate, fmtNumber, fmtDate, thumbUrl, plaqueRow,
+import { qs, esc, delegate, fmtNumber, fmtDate, plaqueRow,
          opensElsewhere } from './ui.js';
 import { icon, CATEGORY_ICON } from './icons.js';
 
@@ -69,9 +69,6 @@ function overview(p) {
           className: 'recent-item',
           attrs: `data-act="open-plaque" data-id="${esc(plaque.id)}"`,
           html: `
-            ${plaque.photo
-              ? `<img class="recent-thumb" src="${esc(thumbUrl(plaque.photo, 120))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
-              : `<span class="recent-thumb" aria-hidden="true"></span>`}
             <span class="recent-main">
               <span class="recent-name">${esc(plaque.title)}</span>
               <span class="recent-sub">${esc(plaque.categoryLabel)}<span class="dotsep">·</span>${esc(fmtDate(entry.collectedAt))}</span>

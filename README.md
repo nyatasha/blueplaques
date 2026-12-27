@@ -245,7 +245,7 @@ plaques/freddie-mercury-12345/index.html
   URL-safe, stable across builds and collision-free even when two plaques
   share a name.
 - The facts are in the initial HTML — inscription, address, year erected,
-  roles, category, photo, coordinates and the Wikipedia and OpenPlaques links.
+  roles, category, coordinates and the Wikipedia and OpenPlaques links.
   Nothing is written by a model and nothing waits on a fetch.
 - Every page links five nearby plaques and up to its category page — twice, in
   the breadcrumb and in "More in this category" — so the set is crawlable by

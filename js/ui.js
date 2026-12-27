@@ -65,12 +65,6 @@ export function fmtDate(iso) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Wikimedia thumbnails are resizable via the width query parameter. */
-export function thumbUrl(photo, width) {
-  if (!photo) return '';
-  return photo.includes('width=') ? photo.replace(/width=\d+/, `width=${width}`) : photo;
-}
-
 /* ── Toasts (PRD §50) ───────────────────────────────────────────────────── */
 
 const TOAST_MS = 5200;

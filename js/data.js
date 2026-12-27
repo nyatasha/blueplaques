@@ -31,7 +31,6 @@ function toPlaque(feature) {
     address: p.address || '',
     area: p.area || '',
     year: p.year || '',
-    photo: p.photo || '',
     wikipedia: p.wikipedia || '',
     roles: p.lead_roles || '',
     source: p.openplaques_url || '',

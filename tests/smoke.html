@@ -264,6 +264,8 @@ if (lu) {
   check('hero numbers rendered', qa('#mylondon-body .hero-num').length === 2, q('#mylondon-body .hero-num')?.textContent);
   check('level card rendered', /Explorer · Level/.test(q('#mylondon-body').textContent));
   check('recent discovery listed', qa('#mylondon-body .recent-item').length >= 1);
+  check('saved plaques show no photo and no empty frame',
+        qa('#mylondon-body .recent-item img, #mylondon-body .recent-thumb').length === 0);
   check('each recent discovery links to its own page',
         qa('#mylondon-body .recent-item').every(
           r => r.tagName === 'A' && /^plaques\/[a-z0-9-]+\/$/.test(r.getAttribute('href'))),
@@ -339,6 +341,22 @@ if (lu) {
   check('All chip restores the full set',
         q('#map-count').textContent.includes(lu.state.plaques.length.toLocaleString('en-GB')),
         `${q('#map-count').textContent} vs ${lu.state.plaques.length}`);
+
+  /* ── No plaque photographs ────────────────────────────────────────────── */
+  group('no plaque photographs');
+  for (const id of ['8652', '250', '550', '661']) {
+    lu.open(id);
+    await until(() => q('#sheet-plaque').classList.contains('open'));
+    const title = lu.state.byId.get(id).title;
+    check(`${title}: the card has its text and no photo or empty frame`,
+          q('#plaque-body').textContent.includes(title) &&
+          qa('#sheet-plaque img, #sheet-plaque [class*="thumb"], #sheet-plaque [class*="hero"]').length === 0);
+  }
+  await sleep(400);
+  const photoRequests = win.performance.getEntriesByType('resource').map(e => e.name)
+    .filter(u => /flickr\.com|wikimedia\.org|geograph\.org/.test(u));
+  eq('no plaque photo was requested', photoRequests.length, 0);
+  q('#plaque-close').click();
 
   /* ── About ────────────────────────────────────────────────────────────── */
   group('about & seo');

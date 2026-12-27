@@ -44,8 +44,9 @@ discovery lists as real links to these pages without reimplementing slugify()
 in JavaScript and drifting from it.
 
 Nothing is invented: each page carries only fields already in the dataset —
-inscription, address, year erected, roles, category, photo, source links and
-coordinates. Text is HTML-escaped and URLs are scheme-checked on the way out.
+inscription, address, year erected, roles, category, source links and
+coordinates. The dataset's `photo` URLs are source records only: no page embeds,
+previews or describes a plaque photograph. Text is HTML-escaped and URLs are scheme-checked on the way out.
 
 Output is committed, because GitHub Pages serves the repository as-is.
 
@@ -257,14 +258,6 @@ def truncate(text, limit=DESC_MAX):
     return text[:limit].rsplit(" ", 1)[0].rstrip(" ,.;:—-") + "…"
 
 
-def thumb(photo, width):
-    """Commons Special:FilePath already carries a width; ask for the one we want."""
-    if not photo:
-        return ""
-    return (re.sub(r"width=\d+", f"width={width}", photo)
-            if "width=" in photo else photo)
-
-
 def haversine(a, b):
     r = 6371000.0
     p1, p2 = math.radians(a["lat"]), math.radians(b["lat"])
@@ -324,7 +317,6 @@ def load_plaques(path=DATA):
             "inscription": (props.get("inscription") or "").strip(),
             "address": (props.get("address") or "").strip(),
             "year": str(props.get("year") or "").strip(),
-            "photo": (props.get("photo") or "").strip(),
             "wikipedia": (props.get("wikipedia") or "").strip(),
             "roles": (props.get("lead_roles") or "").strip(),
             "source": (props.get("openplaques_url") or "").strip(),
@@ -407,9 +399,6 @@ def structured_data(p, url):
         node["address"] = {"@type": "PostalAddress",
                            "streetAddress": p["address"], "addressLocality": "London",
                            "addressCountry": "GB"}
-    image = clean_url(thumb(p["photo"], 800))
-    if image:
-        node["image"] = image
     sameas = [u for u in (clean_url(p["wikipedia"]), clean_url(p["source"])) if u]
     if sameas:
         node["sameAs"] = sameas
@@ -478,20 +467,6 @@ def nearby_block(p, neighbours):
             '        <h2 id="nearby">Plaques nearby</h2>\n'
             '        <ul>\n' + "\n".join(items) + '\n        </ul>\n'
             '      </section>\n')
-
-
-def photo_block(p):
-    src = safe_url(thumb(p["photo"], 800))
-    if not src:
-        return ""
-    credit = safe_url(p["source"])
-    caption = (f'<figcaption>Photograph via '
-               f'<a href="{credit}" rel="noopener nofollow" target="_blank">OpenPlaques</a>'
-               f'</figcaption>') if credit else ""
-    return (f'      <figure class="sp-figure">\n'
-            f'        <img src="{src}" width="800" alt="The {plaque_noun(p)} for '
-            f'{esc(p["title"])}" loading="lazy" decoding="async">\n'
-            f'        {caption}\n      </figure>\n')
 
 
 def crumbs_block(p):
@@ -590,11 +565,8 @@ def social_image_meta(alt):
 def render_page(p, neighbours, siblings, on_walks=()):
     url = site_url(PAGES_DIR, p["slug"])
     description = meta_description(p)
-    og_image = (safe_url(thumb(p["photo"], 1200))
-                or esc(site_file("assets", "social", "og-cover.png")))
-    image_alt = (f"The London blue plaque to {p['title']}"
-                 if p["photo"] else
-                 f"{SITE_NAME} — an interactive map of London's blue plaques")
+    og_image = esc(site_file("assets", "social", "og-cover.png"))
+    image_alt = f"{SITE_NAME} — an interactive map of London's blue plaques"
     # The same trail the visible crumbs render, so the two cannot disagree.
     crumb_trail = [(SITE_NAME, SITE),
                    (p["category_label"], site_url(CATS_DIR, p["category_url"])),
@@ -633,8 +605,7 @@ def render_page(p, neighbours, siblings, on_walks=()):
 <meta name="twitter:title" content="{esc(page_title(p))}">
 <meta name="twitter:description" content="{esc(description)}">
 <meta name="twitter:image" content="{og_image}">
-<meta property="og:image:alt" content="{esc(image_alt)}">
-<meta name="twitter:image:alt" content="{esc(image_alt)}">
+{social_image_meta(image_alt)}
 <link rel="icon" href="../../assets/app-icons/icon-192.png" sizes="192x192">
 <link rel="manifest" href="../../manifest.json">
 <link rel="stylesheet" href="../../css/tokens.css">
@@ -658,7 +629,7 @@ def render_page(p, neighbours, siblings, on_walks=()):
 {crumbs_block(p)}      <p class="sp-eyebrow">London {plaque_noun(p)}</p>
       <h1>{esc(p['title'])}</h1>
 {subtitle}      <p class="sp-badges">{''.join(badges)}</p>
-{photo_block(p)}{inscription}{rows_block(p)}
+{inscription}{rows_block(p)}
 
       <a class="sp-cta" href="{esc(map_link)}" data-track="to-app">View on interactive map</a>
       {share_button()}

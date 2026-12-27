@@ -207,18 +207,6 @@
   width: 100%;
   padding: 0 0 var(--sp-4);
 }
-.pq-thumb {
-  width: 72px; height: 72px;
-  border-radius: var(--r-md);
-  object-fit: cover;
-  background: var(--ivory-2);
-  flex-shrink: 0;
-  box-shadow: var(--sh-1);
-}
-.pq-thumb-fallback {
-  display: grid; place-items: center;
-  color: var(--blue-400);
-}
 .pq-peek-main { display: block; flex: 1; min-width: 0; }
 .pq-name {
   display: block;
@@ -237,14 +225,6 @@
 }
 .pq-dist { font-weight: 600; color: var(--blue); font-variant-numeric: tabular-nums; }
 
-.pq-hero {
-  width: calc(100% + var(--sp-10));
-  margin: 0 calc(var(--sp-5) * -1) var(--sp-4);
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  background: var(--ivory-2);
-  display: block;
-}
 .pq-inscription {
   font-family: var(--font-serif);
   font-size: var(--fs-base);
@@ -472,10 +452,6 @@
   border-bottom: 1px solid var(--ink-100);
 }
 .recent-item:last-child { border-bottom: 0; }
-.recent-thumb {
-  width: 44px; height: 44px; border-radius: var(--r-sm);
-  object-fit: cover; background: var(--ivory-2); flex-shrink: 0;
-}
 .recent-main { display: block; flex: 1; min-width: 0; }
 .recent-name { display: block; font-size: var(--fs-base); font-weight: 600; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1117,7 +1093,7 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   .sheet.open { transform: translate3d(0, 0, 0); }
   .sheet-grip { display: none; }
   /* The panel is tall enough for the full record, so the peek row would only
-     repeat the name and photo that sit right beneath it. */
+     repeat the name that sits right beneath it. */
   .sheet[data-state="peek"] .pq-expanded { display: block; }
   .sheet .pq-peek { display: none; }
   #sheet-plaque .sheet-body { padding-top: var(--sp-2); }

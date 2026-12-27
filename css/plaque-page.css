@@ -98,19 +98,6 @@ a.sp-brand {
 
 /* ── Content ───────────────────────────────────────────────────────────── */
 
-.sp-figure { margin: var(--sp-5) 0 0; }
-
-.sp-figure img {
-  display: block; width: 100%; height: auto;
-  border-radius: var(--r-md);
-  background: var(--ivory-2);
-}
-
-.sp-figure figcaption {
-  margin-top: var(--sp-2);
-  font-size: var(--fs-xs); color: var(--ink-400);
-}
-
 .sp-inscription {
   font-family: var(--font-serif);
   font-size: var(--fs-base);

@@ -12,7 +12,7 @@
 import { VERIFY_RADIUS_M } from './config.js';
 import { state, isCollected, collectionEntry, progress, xpFor } from './state.js';
 import { distanceMetres, formatDistance, walkingMinutes, directionsUrl } from './geo.js';
-import { esc, qs, on, delegate, thumbUrl, fmtDate, fmtNumber } from './ui.js';
+import { esc, qs, on, delegate, fmtDate, fmtNumber } from './ui.js';
 import { icon, CATEGORY_ICON } from './icons.js';
 import { trackEvent } from './analytics.js';
 import { noteFor } from './celebrate.js';
@@ -30,18 +30,6 @@ function distanceTo(plaque) {
 }
 
 const isNearby = distance => distance !== null && distance <= VERIFY_RADIUS_M;
-
-function photoBlock(plaque, kind) {
-  const width = kind === 'hero' ? 800 : 200;
-  const src = thumbUrl(plaque.photo, width);
-  const cls = kind === 'hero' ? 'pq-hero' : 'pq-thumb';
-  if (!src) {
-    return `<div class="${cls} pq-thumb-fallback" aria-hidden="true"
-              ${kind === 'hero' ? 'style="display:grid;place-items:center"' : ''}>${icon('bookmark')}</div>`;
-  }
-  return `<img class="${cls}" src="${esc(src)}" alt="Blue plaque for ${esc(plaque.title)}"
-            loading="lazy" decoding="async" onerror="this.remove()">`;
-}
 
 function metaLine(plaque, distance) {
   const bits = [];
@@ -179,7 +167,6 @@ export function renderPlaqueSheet(id = currentId) {
     ${targetFlag(plaque)}
 
     <button type="button" class="pq-peek" data-act="expand" aria-label="Expand details for ${esc(plaque.title)}">
-      ${photoBlock(plaque, 'thumb')}
       <span class="pq-peek-main">
         <span class="pq-name">${esc(plaque.title)}</span>
         <span class="pq-meta">${metaLine(plaque, distance)}</span>
@@ -188,7 +175,6 @@ export function renderPlaqueSheet(id = currentId) {
     </button>
 
     <div class="pq-expanded">
-      ${photoBlock(plaque, 'hero')}
       <h2 class="pq-name" style="font-size:var(--fs-lg);margin-bottom:var(--sp-1)">${esc(plaque.title)}</h2>
       ${plaque.dates ? `<p style="color:var(--ink-400);font-size:var(--fs-sm);margin-bottom:var(--sp-3)">${esc(plaque.dates)}</p>` : ''}
       <p style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--sp-4)">

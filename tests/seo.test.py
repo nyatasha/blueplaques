@@ -127,9 +127,8 @@ _ld = json.loads(gen.structured_data({
     "wikipedia": "https://en.wikipedia.org/wiki/Fran\u00e7ois_Guizot",
     "source": "javascript:alert(1)",
 }, "https://nyatasha.github.io/blueplaques/plaques/t-1/"))
-eq("JSON-LD image is percent-encoded",
-   _ld["image"],
-   "https://commons.wikimedia.org/wiki/Special:FilePath/A_1872%E2%80%931913.jpg")
+check("JSON-LD names no image, even when the dataset holds a photo URL",
+      "image" not in _ld and "FilePath" not in str(_ld))
 eq("JSON-LD sameAs is percent-encoded",
    _ld["sameAs"], ["https://en.wikipedia.org/wiki/Fran%C3%A7ois_Guizot"])
 check("JSON-LD drops a javascript: source", "javascript:" not in str(_ld))
@@ -262,7 +261,6 @@ try:
     check("the address is in the initial HTML", gen.esc(sample["address"]) in page)
     check("the year erected is in the initial HTML", f"<dd>{sample['year']}</dd>" in page)
     check("the category is in the initial HTML", gen.esc(sample["category_label"]) in page)
-    check("the photo is embedded as an img", 'class="sp-figure"' in page)
     check("the OpenPlaques record is linked", sample["source"] in page)
     eq("nothing but structured data and the deferred runtime script",
        content_scripts(page), [])
@@ -274,6 +272,34 @@ try:
           'class="sp-cta" href="../../?plaque=' in page and 'data-track="to-app"' in page)
     check("the Share button ships inert, for the runtime to reveal",
           'data-track="share" hidden' in page)
+
+    group("no plaque photographs")
+    PHOTO = re.compile(r"flickr\.com|wikimedia\.org|geograph\.org|Special:FilePath|"
+                       r"<img\b|<picture\b|<figure\b|srcset=|sp-figure|Photograph via", re.I)
+    COVER = gen.site_file("assets", "social", "og-cover.png")
+    PREVIEW = re.compile(r'(?:og:image|twitter:image)" content="([^"]*)"')
+    LD = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
+    for label, base in (("generated", out), ("committed", gen.ROOT)):
+        seen, bad = 0, []
+        for folder in (gen.PAGES_DIR, gen.CATS_DIR, gen.WALKS_DIR, gen.DIRECTORY_DIR):
+            for here, _, names in os.walk(os.path.join(base, folder)):
+                for name in names:
+                    with open(os.path.join(here, name), encoding="utf-8") as fh:
+                        text = fh.read()
+                    seen += 1
+                    if (PHOTO.search(text) or set(PREVIEW.findall(text)) != {COVER}
+                            or any('"image"' in block for block in LD.findall(text))):
+                        bad.append(os.path.relpath(os.path.join(here, name), base))
+        check(f"no {label} page embeds, previews or describes a plaque photo",
+              seen > len(plaques) and not bad, f"{seen} pages, {len(bad)} bad: {bad[:3]}")
+    runtime = []
+    for folder in ("js", "css"):
+        for name in sorted(os.listdir(os.path.join(gen.ROOT, folder))):
+            with open(os.path.join(gen.ROOT, folder, name), encoding="utf-8") as fh:
+                if re.search(r"\.photo\b|thumbUrl|photoBlock|pq-hero|pq-thumb|recent-thumb|"
+                             r"flickr|wikimedia|geograph\.org", fh.read()):
+                    runtime.append(f"{folder}/{name}")
+    eq("no script or stylesheet reads or shows a plaque photo", runtime, [])
 
     group("head")
     check("the title names the plaque and the site",
