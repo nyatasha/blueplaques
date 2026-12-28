@@ -15,6 +15,8 @@
  *          displayed to day resolution, and order is preserved by position.
  */
 
+import { publicBase } from './config.js';
+
 const PREFIX = 'lu1';
 const DAY_MS = 86400000;
 const HASH_KEY = 'restore';
@@ -76,9 +78,54 @@ export function decodeBackup(token) {
   return entries.length ? { entries } : null;
 }
 
+/* ── Pasted links ───────────────────────────────────────────────────────── */
+
+const ENTRY_RE = /^[0-9a-z]+\.[0-9a-z]+(\.1)?$/;
+// No find can predate the product (2026); 2020 leaves a wide margin. A link
+// cut short mid-entry still parses ("1r.g" is a valid shape) but its day lands
+// in 1970, which this catches.
+const EARLIEST_DAY = Math.floor(Date.UTC(2020, 0, 1) / DAY_MS);
+
+/**
+ * Reads a backup the person pasted: the whole link the website gives
+ * (`https://…/#restore=lu1-…`), the fragment, or the bare token.
+ *
+ * Stricter than opening a link: a link is the website's own output, but pasted
+ * text may be cut short or mangled by whatever carried it. Any entry that is
+ * not well formed, or carries an impossible date, rejects the whole paste, so
+ * a damaged link can never write partial or wrong data. Decoding itself is
+ * decodeBackup's, unchanged.
+ *
+ * @returns {{ok: true, token: string, entries: Array}|{ok: false, reason: string}}
+ *   reason: 'empty' | 'not-a-backup' | 'damaged'
+ */
+export function parseBackupInput(text, now = Date.now()) {
+  const input = typeof text === 'string' ? text.trim() : '';
+  if (!input) return { ok: false, reason: 'empty' };
+  let token = null;
+  const inLink = input.match(/[#&?]restore=([^\s&#]*)/);
+  if (inLink) token = inLink[1];
+  else if (/^(restore=)?lu1-/.test(input)) token = input.replace(/^restore=/, '');
+  if (token === null) return { ok: false, reason: 'not-a-backup' };
+  try { token = decodeURIComponent(token); } catch { return { ok: false, reason: 'damaged' }; }
+  if (/\s/.test(token)) return { ok: false, reason: 'damaged' };
+
+  const parts = token.split('-');
+  if (parts.shift() !== PREFIX) return { ok: false, reason: 'not-a-backup' };
+  if (!parts.length) return { ok: false, reason: 'damaged' };
+  const latest = Math.floor(now / DAY_MS) + 1;
+  for (const part of parts) {
+    if (!ENTRY_RE.test(part)) return { ok: false, reason: 'damaged' };
+    const day = fromB36(part.split('.')[1]);
+    if (day < EARLIEST_DAY || day > latest) return { ok: false, reason: 'damaged' };
+  }
+  const decoded = decodeBackup(token);
+  return decoded ? { ok: true, token, entries: decoded.entries } : { ok: false, reason: 'damaged' };
+}
+
 /* ── Links ──────────────────────────────────────────────────────────────── */
 
-export function backupUrl(saved, base = location.href) {
+export function backupUrl(saved, base = publicBase()) {
   const token = encodeBackup(saved);
   if (!token) return '';
   const url = new URL(base);

@@ -57,7 +57,7 @@ group('loading app frame');
 try { localStorage.removeItem('londonUncovered:v0'); } catch { /* ignore */ }
 
 const frame = document.getElementById('app');
-frame.src = '/index.html';
+frame.src = '../index.html';
 
 // Wait for the *real* document. An iframe starts life on about:blank, which is
 // already `complete`, so a naive load-event wait captures the wrong Document.
@@ -93,6 +93,8 @@ if (lu) {
   group('map');
   await until(() => qa('.leaflet-marker-icon').length > 10);
   check('markers or clusters rendered', qa('.leaflet-marker-icon').length > 10, `${qa('.leaflet-marker-icon').length} icons`);
+  // A vector basemap's renderer may arrive a moment after the markers.
+  await until(() => qa('.leaflet-tile').length > 0);
   check('tiles requested', qa('.leaflet-tile').length > 0, `${qa('.leaflet-tile').length} tiles`);
   // tests/cdp.py swaps tiles for a local image and records what was asked for.
   const tileUrls = win.__tileRequests || [];
@@ -495,6 +497,40 @@ if (lu) {
             !JSON.stringify(lu.events()).includes(String(lu.state.userPos.lat).slice(0, 7)));
       check('no coordinates written to storage',
             !String(win.localStorage.getItem('londonUncovered:v0')).includes(String(lu.state.userPos.lat).slice(0, 7)));
+
+      // Far from every plaque (App Review in Cupertino): the locate button must
+      // not fly the map to an empty place; it says how far the plaques are.
+      // Then the real fix is restored for the groups below.
+      const geo = win.navigator.geolocation;
+      const realGet = geo.getCurrentPosition;
+      const home = { ...lu.state.userPos };
+      const fake = (lat, lng) => ok => setTimeout(() => ok({ coords: { latitude: lat, longitude: lng, accuracy: 10 },
+                                                                 timestamp: Date.now() }), 10);
+      q('.tab[data-tab="map"]').click();
+      // Nothing open that could pull the map back to a plaque of its own.
+      if (q('#sheet-plaque').classList.contains('open')) {
+        q('#plaque-close').click();
+        await until(() => !q('#sheet-plaque').classList.contains('open'));
+      }
+      await sleep(400);
+      geo.getCurrentPosition = fake(37.3349, -122.0090);
+      q('#locate').click();
+      await until(() => Math.abs(lu.state.userPos.lat - 37.3349) < 0.001, { timeout: 8000 });
+      await sleep(600);
+      const c = lu.map().getCenter();
+      check('far away: the map stays on London', c.lat > 51.2 && c.lat < 51.8 && c.lng > -0.6 && c.lng < 0.4,
+            `centre ${c.lat.toFixed(3)},${c.lng.toFixed(3)}`);
+      check('far away: says how far the nearest plaque is',
+            /The nearest plaque is [\d,.]+ ?km away/.test(q('#toasts').textContent), q('#toasts').textContent.trim().slice(0, 80));
+      geo.getCurrentPosition = fake(home.lat, home.lng);
+      q('#locate').click();
+      await until(() => Math.abs(lu.state.userPos.lat - home.lat) < 1e-6, { timeout: 8000 });
+      await sleep(600);
+      const back = lu.map().getCenter();
+      check('in London: the locate button still centres on the person',
+            Math.abs(back.lat - home.lat) < 0.01 && Math.abs(back.lng - home.lng) < 0.01,
+            `centre ${back.lat.toFixed(4)},${back.lng.toFixed(4)} vs ${home.lat.toFixed(4)},${home.lng.toFixed(4)}`);
+      geo.getCurrentPosition = realGet;
     }
   }
 
@@ -637,6 +673,14 @@ if (lu) {
   q('#mylondon-body [data-seg="overview"]').click();
   await until(() => !!q('#mylondon-body [data-act="go-map"]') || !!q('#mylondon-body [data-act="share"]'));
   check('an empty collection has nothing to post', !q('#mylondon-body [data-act="share"]'));
+  // A newcomer who already collected elsewhere can bring that collection in.
+  const bring = q('#mylondon-body [data-act="backup"]');
+  check('an empty collection offers "Bring a collection here"', !!bring && /Bring a collection here/.test(bring.textContent));
+  bring?.click();
+  await until(() => q('#sheet-backup').classList.contains('open') && !!q('#backup-paste'), { timeout: 8000 });
+  check('…which opens the paste field', !!q('#backup-paste') && q('#sheet-backup').classList.contains('open'));
+  q('#backup-close').click();
+  await until(() => !q('#sheet-backup').classList.contains('open'), { timeout: 8000 });
 
   lu.state.plaques.filter(p => p.category === 'writers').slice(0, 6).forEach(p => lu.collect(p.id));
   await until(() => lu.progress().count === 6);
@@ -891,7 +935,7 @@ if (lu) {
   try { localStorage.removeItem('londonUncovered:v0'); } catch { /* ignore */ }
   // A query parameter forces a real navigation: changing only the fragment is a
   // same-document move, so the app would never re-boot and read the token.
-  frame.src = `/index.html?fresh=${Date.now()}#${token}`;
+  frame.src = `../index.html?fresh=${Date.now()}#${token}`;
 
   // The new document is identifiable: storage was cleared, so it boots at zero
   // and puts the restore prompt up.
@@ -922,6 +966,52 @@ if (lu) {
           !win2.location.hash.includes('restore'), win2.location.hash);
     check('the restore was recorded for analytics',
           lu2.events().some(e => e.path === 'backup/restored'));
+
+    // Pasting a link in (the only way into the iOS app, available here too).
+    lu2.reset();
+    lu2.collect(backupIds[0]);
+    await until(() => lu2.progress().count === 1);
+    const before = JSON.stringify(lu2.state.saved.collected);
+    doc2.querySelector('.tab[data-tab="mylondon"]').click();
+    await until(() => !doc2.querySelector('#screen-mylondon').hidden);
+    doc2.querySelector('#mylondon-body [data-seg="overview"]')?.click();
+    await until(() => !!doc2.querySelector('#mylondon-body [data-act="backup"]'));
+    doc2.querySelector('#mylondon-body [data-act="backup"]').click();
+    await until(() => !!doc2.querySelector('#backup-paste'));
+    check('the backup sheet offers a paste field', !!doc2.querySelector('#backup-paste'));
+    const paste = async text => {
+      doc2.querySelector('#backup-paste').value = text;
+      doc2.querySelector('[data-backup="import"]').click();
+      await new Promise(r => setTimeout(r, 120));
+      const err = doc2.querySelector('#backup-paste-error');
+      return err && !err.hidden ? err.textContent : '';
+    };
+    {
+      // Typing "/" in the paste box must type a slash, not jump to search.
+      const box = doc2.querySelector('#backup-paste');
+      box.focus();
+      const ev = new win2.KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      box.dispatchEvent(ev);
+      check('"/" typed in the paste box is not taken by the search shortcut',
+            !ev.defaultPrevented && doc2.activeElement !== doc2.querySelector('#search'),
+            `prevented=${ev.defaultPrevented} active=${doc2.activeElement?.id || doc2.activeElement?.tagName}`);
+    }
+    // iOS zooms into focused fields under 16px and stays zoomed.
+    for (const sel of ['#search', '#backup-paste']) {
+      const px = parseFloat(win2.getComputedStyle(doc2.querySelector(sel)).fontSize);
+      check(`${sel} is at least 16px (no iOS focus zoom)`, px >= 16, `${px}px`);
+    }
+    check('a cut-short link is refused', /incomplete or damaged/.test(await paste(url.slice(0, -2))));
+    check('text that is not a link is refused', /doesn't look like/.test(await paste('hello')));
+    check('…and the error is announced', doc2.querySelector('#backup-paste-error').getAttribute('role') === 'alert');
+    eq('refused pastes change nothing', JSON.stringify(lu2.state.saved.collected), before);
+    check('…and offer no restore', !doc2.querySelector('#sheet-message').classList.contains('open'));
+    eq('a good paste is not refused', await paste(url), '');
+    await until(() => doc2.querySelector('#sheet-message').classList.contains('open'), { timeout: 3000 });
+    check('a good paste offers the restore', /Restore my 3 discoveries/.test(doc2.querySelector('#message-body').textContent));
+    doc2.querySelector('#message-body [data-msg="primary"]').click();
+    await until(() => lu2.progress().count === 3, { timeout: 8000 });
+    eq('the pasted link merges in', lu2.progress().count, 3);
     lu2.reset();
   }
 
@@ -932,7 +1022,7 @@ group('deep link');
   const target = frame.contentWindow.__lu.state.plaques[0];
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = `/index.html?plaque=${encodeURIComponent(target.id)}`;
+  frame.src = `../index.html?plaque=${encodeURIComponent(target.id)}`;
   const linked = await until(() => frame.contentWindow?.__lu &&
                                    frame.contentDocument?.getElementById('boot')?.hidden,
                              { timeout: 40000 });
@@ -953,7 +1043,7 @@ group('deep link');
   // An id that is not in the dataset must leave a perfectly ordinary app.
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?plaque=not-a-real-id';
+  frame.src = '../index.html?plaque=not-a-real-id';
   const graceful = await until(() => frame.contentWindow?.__lu &&
                                      frame.contentDocument?.getElementById('boot')?.hidden,
                                { timeout: 40000 });
@@ -1005,7 +1095,7 @@ group('selected marker');
   async function boot(query) {
     frame.src = 'about:blank';
     await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-    frame.src = `/index.html${query}`;
+    frame.src = `../index.html${query}`;
     return until(() => frame.contentWindow?.__lu &&
                        frame.contentDocument?.getElementById('boot')?.hidden,
                  { timeout: 40000 });
@@ -1128,7 +1218,7 @@ group('category deep link');
 {
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?category=music';
+  frame.src = '../index.html?category=music';
   const cat = await until(() => frame.contentWindow?.__lu &&
                                 frame.contentDocument?.getElementById('boot')?.hidden,
                           { timeout: 40000 });
@@ -1153,7 +1243,7 @@ group('category deep link');
   // An unknown slug must leave an ordinary app rather than an empty map.
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html?category=not-a-category';
+  frame.src = '../index.html?category=not-a-category';
   const okCat = await until(() => frame.contentWindow?.__lu &&
                                   frame.contentDocument?.getElementById('boot')?.hidden,
                             { timeout: 40000 });
@@ -1171,7 +1261,7 @@ group('walk analytics');
 {
   frame.src = 'about:blank';
   await until(() => !frame.contentWindow?.__lu, { timeout: 8000 });
-  frame.src = '/index.html';
+  frame.src = '../index.html';
   const app = await until(() => frame.contentWindow?.__lu &&
                                 frame.contentDocument?.getElementById('boot')?.hidden,
                           { timeout: 40000 });
@@ -1234,7 +1324,7 @@ group('A–Z directory');
   frame.src = 'about:blank';
   await until(() => frame.contentDocument?.URL === 'about:blank', { timeout: 8000 });
   frame.width = '390';
-  frame.src = '/blue-plaques/';
+  frame.src = '../blue-plaques/';
   const ready = await until(() => {
     const d = frame.contentDocument;
     return d?.querySelector('.dir-controls') && !d.querySelector('.dir-controls').hidden;

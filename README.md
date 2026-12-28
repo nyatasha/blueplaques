@@ -62,13 +62,18 @@ which works from a `file://` URL.
 
 ```bash
 bash tests/run.sh
+BASE_PATH=/blueplaques/ bash tests/run.sh   # smoke suite served at the GitHub Pages base path
 ```
 
-Three suites, all dependency-free:
+All suites are dependency-free:
 
 | Suite | Runner | Covers |
 |-------|--------|--------|
 | `tests/logic.test.mjs` | JavaScriptCore (ships with macOS) | XP and levels, Haversine distances, `localStorage` robustness, derived progress, achievements, quests, recommendation ranking, dataset integrity |
+| `tests/ios/baseline.test.mjs` | JavaScriptCore | the behaviour the iOS build must preserve: catalogue and walk counts, search → plaque id, walk → ordered stops, repeat discovery → no second reward, the saved-progress shape and `lu1` backup format (fixture in `tests/ios/fixtures/`) |
+| `tests/ios/progress.test.mjs` | JavaScriptCore | the app's durable copy of the save, and pasted backup links |
+| `tests/ios/photo_gate.test.py` | Python 3 | no unapproved plaque photo can enter the app bundle |
+| `tests/info_pages.test.py` | Python 3 | the app's privacy and support pages match the code; the website's own copies, their wording and links to them are absent while switched off |
 | `tests/seo.test.py` | Python 3 | slug stability and collisions, HTML and URL escaping, generated page content, canonical URLs, relative paths, the internal link graph (category, nearby, walks), category and walk page contents, walk definitions and derived distances, the plaque URL map, sitemap contents |
 | `tests/smoke.html` | headless Chrome via `tests/cdp.py` | boot, marker rendering, layout and touch targets at 390 px, search, the collect flow, tab navigation, filters, categories, reset, `?plaque=` deep links |
 
@@ -483,6 +488,42 @@ Two things are deliberately left unset, each in one documented place:
   [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
   The smoke suite replaces the tiles with a local image, so test runs never
   contact the tile server.
+
+---
+
+## iOS app (Capacitor)
+
+The iPhone app wraps the same files with Capacitor 8.6.3 (Swift Package
+Manager, no CocoaPods; builds with Xcode 26). The website still has no build
+step. The app gets a generated bundle in `www/` (gitignored) that keeps the
+Pages base path: Capacitor starts at `capacitor://localhost/blueplaques/index.html`.
+
+```bash
+nvm use && npm ci                        # Node from .nvmrc; exact versions from package-lock.json
+npm run ios:sync                         # python3 scripts/ios/build_www.py && cap sync ios
+npm run ios:bundle-smoke                 # the iOS smoke driver against www/ in headless Chrome
+SIM_NAME="iPhone 17" npm run ios:smoke   # build, install and launch on a simulator; needs Xcode 26.x
+```
+
+One input is not in git: `basemap/london-20261210-z14.pmtiles`, the exact file
+named in `scripts/ios/basemap.lock.json`. The build stops without it.
+
+What the bundle changes, through `scripts/ios/shell/app-env.js` and the build script:
+- Leaflet and markercluster are vendored from `node_modules`, so nothing loads from unpkg.
+- The street map is a bundled Greater London extract (`PMTILES_BASEMAP` in
+  `js/config.js`), drawn on the device. The website's tile address is removed
+  from the bundle, and a packaged app never uses `BASEMAP`: there is no tile
+  server to fall back to.
+- Analytics are off.
+- No plaque photographs. `scripts/ios/photos/allowlist.json` names the photos the
+  app may ship and is empty. `scripts/ios/photo_gate.py` scans the finished
+  bundle, and the built app in `scripts/ios/release_check.py`, and fails on any
+  other photograph, photo host or photo field.
+- Licence, privacy and support pages are added, readable offline.
+
+Links to static pages become in-app deep links. The bundle ID is
+`io.github.nyatasha.londonuncovered`; the save format and storage key are the
+website's, and a website backup link can be pasted into the app.
 
 ---
 

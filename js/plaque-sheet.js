@@ -16,7 +16,7 @@ import { esc, qs, on, delegate, fmtDate, fmtNumber } from './ui.js';
 import { icon, CATEGORY_ICON } from './icons.js';
 import { trackEvent } from './analytics.js';
 import { noteFor } from './celebrate.js';
-import { walksWithPlaque, walkProgress, formatWalkDistance } from './walks.js';
+import { walksWithPlaque, walkProgress, formatWalkDistance, walkBySlug } from './walks.js';
 
 let sheet, actions = {}, currentId = null;
 
@@ -30,6 +30,16 @@ function distanceTo(plaque) {
 }
 
 const isNearby = distance => distance !== null && distance <= VERIFY_RADIUS_M;
+
+/** iOS app with the bundled street map: walk stops open collapsed over the map. */
+export const mapFirstSheet = () => !!globalThis.LU_ENV?.mapFirstSheet;
+
+/**
+ * Hook for an app-only module (scripts/ios/shell/photos.js). The website never
+ * defines LU_CARD_MEDIA, and an app build with an empty photo allowlist does not
+ * bundle the module, so this adds nothing: no image, no empty frame.
+ */
+const cardMedia = (plaque, kind) => globalThis.LU_CARD_MEDIA?.(plaque, kind) || '';
 
 function metaLine(plaque, distance) {
   const bits = [];
@@ -137,6 +147,34 @@ function walksBlock(plaque) {
     </div>`;
 }
 
+/**
+ * Opened as a stop on a walk: which stop it is, and the way to the stops on
+ * either side. Needs no map and no photo, so a walk can be followed through
+ * the plaque cards alone.
+ */
+function walkStopBlock(plaque) {
+  const ctx = state.walkStop;
+  const walk = ctx ? walkBySlug(ctx.slug) : null;
+  if (!walk || walk.ids[ctx.index] !== plaque.id) return '';
+  const i = ctx.index;
+  const prev = i > 0 ? walk.stops[i - 1].plaque : null;
+  const next = i < walk.stops.length - 1 ? walk.stops[i + 1].plaque : null;
+  return `
+    <nav class="pq-walkstop" aria-label="${esc(walk.name)}, stop ${i + 1} of ${walk.stops.length}">
+      <button type="button" class="pq-walkstop-back" data-act="walk-back">
+        ${icon('back')} <span><b>${esc(walk.name)}</b> · Stop ${i + 1} of ${walk.stops.length}</span>
+      </button>
+      <div class="pq-walkstop-nav">
+        <button type="button" class="btn btn-secondary btn-sm" data-act="walk-prev" ${prev ? '' : 'disabled'}
+                aria-label="${prev ? `Previous stop: ${esc(prev.title)}` : 'Previous stop: none, this is the first stop'}">
+          ${icon('back')} Previous</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-act="walk-next" ${next ? '' : 'disabled'}
+                aria-label="${next ? `Next stop: ${esc(next.title)}` : 'Next stop: none, this is the last stop'}">
+          Next ${icon('chevronR')}</button>
+      </div>
+    </nav>`;
+}
+
 function linksBlock(plaque) {
   const links = [];
   if (plaque.wikipedia) {
@@ -163,18 +201,27 @@ export function renderPlaqueSheet(id = currentId) {
   const distance = distanceTo(plaque);
   const isTarget = state.targetId === plaque.id;
 
+  // iOS app with its street map (LU_ENV.mapFirstSheet): the collapsed card
+  // already says where the plaque is and carries the walk controls, so a stop
+  // can open collapsed with the streets around it still in view.
+  const mapFirst = mapFirstSheet();
   qs('#plaque-body').innerHTML = `
     ${targetFlag(plaque)}
+    ${mapFirst ? walkStopBlock(plaque) : ''}
 
     <button type="button" class="pq-peek" data-act="expand" aria-label="Expand details for ${esc(plaque.title)}">
+      ${cardMedia(plaque, 'peek')}
       <span class="pq-peek-main">
         <span class="pq-name">${esc(plaque.title)}</span>
         <span class="pq-meta">${metaLine(plaque, distance)}</span>
         ${isCollected(plaque.id) ? `<span class="badge badge-found">${icon('check')} Found</span>` : ''}
       </span>
     </button>
+    ${mapFirst && plaque.address ? `<p class="pq-peek-addr">${esc(plaque.address)}</p>` : ''}
 
     <div class="pq-expanded">
+      ${mapFirst ? '' : walkStopBlock(plaque)}
+      ${cardMedia(plaque, 'full')}
       <h2 class="pq-name" style="font-size:var(--fs-lg);margin-bottom:var(--sp-1)">${esc(plaque.title)}</h2>
       ${plaque.dates ? `<p style="color:var(--ink-400);font-size:var(--fs-sm);margin-bottom:var(--sp-3)">${esc(plaque.dates)}</p>` : ''}
       <p style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--sp-4)">
@@ -232,6 +279,9 @@ export function initPlaqueSheet(sheetInstance, handlers) {
       case 'choose-another':actions.onChooseAnother(); break;
       case 'open-category': actions.onOpenCategory(node.dataset.cat); break;
       case 'open-walk':     actions.onOpenWalk(node.dataset.walk); break;
+      case 'walk-prev':     actions.onWalkStep(-1); break;
+      case 'walk-next':     actions.onWalkStep(1); break;
+      case 'walk-back':     actions.onBackToWalk(); break;
       default: break;
     }
   });

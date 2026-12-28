@@ -13,6 +13,14 @@ export const SCHEMA_VERSION = 1;
 export const VERIFY_RADIUS_M = 100;
 
 /**
+ * Metres. The map moves to the person's position only when a plaque is at
+ * least this close. Farther away (another city, App Review in California) the
+ * map stays on the plaques: there is nothing to show where they are, and the
+ * iOS app's bundled map covers Greater London only.
+ */
+export const CENTRE_ON_USER_MAX_M = 25000;
+
+/**
  * ── TEST OVERRIDE ────────────────────────────────────────────────────────
  * Verified collection normally requires standing within VERIFY_RADIUS_M of the
  * plaque, which makes that path awkward to exercise from a desk. Loading the
@@ -154,6 +162,75 @@ export const BASEMAP = {
     '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ' +
     '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
 };
+
+/**
+ * The iOS app's offline street map: a Greater London extract of the official
+ * Protomaps basemap build (OpenStreetMap data, ODbL), bundled in the app as one
+ * PMTiles file and drawn on the device by the vendored protomaps-leaflet. No
+ * key, no tile server, no network. The file is built by
+ * scripts/ios/extract_basemap.sh, pinned by scripts/ios/basemap.lock.json and
+ * kept out of git; scripts/ios/build_www.py copies it into the app bundle.
+ * The website never uses this (it keeps BASEMAP).
+ *
+ * `maxNativeZoom` is the extract's highest data zoom (14); closer zooms draw
+ * the same vectors larger. `bounds` are the extract's own bounds, and
+ * `minZoom` is the lowest zoom at which a phone screen held inside them is
+ * fully covered by tiles (scripts/ios/basemap_coverage.py checks both), so
+ * the map cannot be dragged or zoomed out to an undrawn edge.
+ * `flavor: 'quiet-streets'` selects js/basemap-style.js.
+ */
+export const PMTILES_BASEMAP = {
+  kind: 'pmtiles',
+  url: 'basemap/london.pmtiles',
+  renderer: 'vendor/protomaps-leaflet/protomaps-leaflet.js',
+  flavor: 'quiet-streets',
+  maxNativeZoom: 14,
+  minZoom: 11,
+  maxZoom: 18,
+  bounds: [[51.2868, -0.5103], [51.6919, 0.3340]],
+  // OSMF attribution guidelines: "© OpenStreetMap contributors" in a map
+  // corner, linked to openstreetmap.org/copyright (which names the ODbL).
+  // Protomaps asks for, but does not require, a credit.
+  attribution:
+    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a> · ' +
+    '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> · ' +
+    '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
+};
+
+/**
+ * No basemap: plaques on a plain background, credit "OpenPlaques" only. The
+ * fallback inside a packaged app. Search, the list views and walks do not
+ * depend on tiles.
+ */
+export const NO_BASEMAP = {
+  kind: 'none',
+  maxZoom: 18,
+  attribution: '<a href="https://openplaques.org" target="_blank" rel="noopener">OpenPlaques</a>',
+};
+
+/**
+ * The basemap actually used. The website always gets BASEMAP. The iOS bundle
+ * sets `window.LU_ENV` from a classic script that loads before the app
+ * (js/app-env.js, copied by scripts/ios/build_www.py) and gets its bundled map.
+ * A packaged app never gets BASEMAP, whatever its settings say: the website's
+ * tile server is not an offline source and not a fallback for the app.
+ */
+export function activeBasemap() {
+  const env = globalThis.LU_ENV;
+  if (env?.basemap === 'pmtiles') return PMTILES_BASEMAP;
+  if (env?.packaged || env?.basemap === 'none') return NO_BASEMAP;
+  return BASEMAP;
+}
+
+/**
+ * The address to put in anything handed to somebody else: shared links, walk
+ * links, backup links. On the website that is the page's own address. Inside
+ * the iOS app the page lives at capacitor://localhost/…, which opens nowhere
+ * else, so the packaged build names the public site in `LU_ENV.publicUrl`.
+ */
+export function publicBase() {
+  return globalThis.LU_ENV?.publicUrl || location.href;
+}
 
 /**
  * XP required to reach a level: 25n² + 25n − 50.

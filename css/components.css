@@ -843,6 +843,24 @@
 }
 .backup-note strong { color: var(--ink-600); font-weight: 600; }
 
+/* Paste a backup link in. */
+.backup-import {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--ink-100);
+}
+.backup-import-title { font-size: var(--fs-base); font-weight: 600; color: var(--ink-800, inherit); }
+.backup-import .backup-note { margin-top: var(--sp-2); }
+/* 16px: iOS zooms the page into any smaller field it focuses. */
+.backup-import .backup-link { font-size: 16px; color: var(--ink-800, var(--ink-600)); margin-bottom: var(--sp-2); }
+.backup-import .backup-link[aria-invalid="true"] { border-color: var(--red-600, #b3261e); }
+.backup-paste-error {
+  font-size: var(--fs-sm);
+  color: var(--red-700, #8c1d18);
+  line-height: 1.5;
+  margin: 0 0 var(--sp-3);
+}
+
 /* ── Empty map state (PRD §61) — a card, never a modal ─────────────────── */
 
 #map-empty {
@@ -873,6 +891,10 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 #map-panel { display: none; }
 #nearby-body .mp-list { padding: 0; }
 #nearby-body .mp-head { padding: 0 0 var(--sp-2); }
+/* Near you without a position (app): what happened, and ways to browse. */
+#nearby-body .nearby-off { padding: var(--sp-2) 0 var(--sp-6); }
+.nearby-off-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+.nearby-off-actions .btn { margin-top: 0; }
 
 .mp-head {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -1029,6 +1051,78 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 }
 .walk-note a { color: var(--blue); }
 
+/* Stop by stop: one stop, its address and the way on. Needs no map tiles. */
+.walk-step { padding: var(--sp-4); margin-bottom: var(--sp-2); container-type: inline-size; }
+.walk-step-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.walk-step-name {
+  font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600;
+  letter-spacing: -0.01em; margin-top: var(--sp-1);
+}
+.walk-step-name:focus { outline: none; }
+.walk-step-dates { font-size: var(--fs-sm); color: var(--ink-400); margin-top: 2px; }
+.walk-step-address {
+  margin-top: var(--sp-3); padding: var(--sp-3);
+  background: var(--blue-050); border-radius: var(--r-md);
+}
+.walk-step-label {
+  display: block; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-500);
+  letter-spacing: var(--tracking-caps); text-transform: uppercase;
+}
+.walk-step-address p {
+  margin-top: 2px; font-size: var(--fs-md); font-weight: 600; color: var(--ink-800);
+  line-height: 1.4; -webkit-user-select: text; user-select: text;
+}
+.walk-step-address .btn-ghost { margin-top: var(--sp-1); padding-left: 0; color: var(--blue); }
+.walk-step-note { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600); line-height: 1.55; }
+.walk-step-next {
+  display: flex; gap: 6px; align-items: flex-start;
+  margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600); line-height: 1.5;
+}
+.walk-step-next svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 3px; color: var(--blue-400); }
+.walk-step-nav {
+  /* minmax(0, …) and wrapping labels: with large Dynamic Type (iOS app) the
+     three buttons stay on screen and grow taller instead of pushing Next off
+     the edge. At normal sizes nothing wraps, so the look is unchanged. */
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.walk-step-nav .btn { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center;
+                      white-space: normal; text-align: center; line-height: 1.15; }
+/* Too narrow for three labels side by side (large text, or a small phone with
+   larger text): Plaque details takes its own row, Previous and Next share the
+   next one, so no label breaks mid-word. 18.5em ≈ the three labels' natural
+   width; an iPhone SE at the default text size (≈19em) keeps the single row. */
+@container (max-width: 18.5em) {
+  .walk-step-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .walk-step-nav [data-act="step-details"] { grid-column: 1 / -1; order: -1; }
+}
+.walk-step-nav .btn[disabled] { opacity: .45; }
+.walk-step-nav svg { width: 15px; height: 15px; }
+.walk-route { list-style: none; margin: 0; padding: 0; }
+
+/* iOS app (LU_ENV.mapFirstSheet): the collapsed card names the address. */
+.pq-peek-addr {
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3);
+  font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-600);
+}
+.sheet[data-state="full"] .pq-peek-addr { display: none; }   /* the Address row says it */
+@media (min-width: 900px) { .sheet .pq-peek-addr { display: none; } }
+
+/* A plaque opened as a walk stop: back to the walk, previous, next. */
+.pq-walkstop {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  background: var(--blue-050); border-radius: var(--r-md);
+}
+.pq-walkstop-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap);
+  font-size: var(--fs-sm); color: var(--blue); text-align: left;
+}
+.pq-walkstop-back svg { width: 15px; height: 15px; flex-shrink: 0; }
+.pq-walkstop-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pq-walkstop-nav .btn[disabled] { opacity: .45; }
+.pq-walkstop-nav svg { width: 14px; height: 14px; }
+
 /* The cross-link from a plaque to the walks it is a stop on. */
 .pq-walks { margin-top: var(--sp-5); margin-bottom: var(--sp-4); }
 .pq-walk {
@@ -1111,3 +1205,75 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 
 /* Wider desktops get a roomier panel */
 @media (min-width: 1400px) { :root { --panel-w: 440px; } }
+
+/* ── Walk route overview (iOS app, LU_ENV.walkRouteMap; js/walk-route-map.js) ── */
+.walk-overview { margin-top: var(--sp-5); }
+.walk-overview-head h2 { margin: 0; }
+.walk-route-frame {
+  position: relative;
+  border-radius: var(--r-lg); overflow: hidden;
+  box-shadow: var(--sh-1);
+  margin-top: var(--sp-2);
+}
+.walk-route-map { height: min(46vh, 340px); min-height: 240px; background: #E8EAE6; }
+.walk-route-fit {
+  position: absolute; top: 10px; right: 10px; z-index: 800;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 var(--sp-3);
+  border-radius: var(--r-pill); background: rgba(255,255,255,.95); box-shadow: var(--sh-2);
+  font-size: var(--fs-sm); font-weight: 650; color: var(--ink-800);
+}
+.walk-route-fit svg { width: 16px; height: 16px; color: #1C2556; }
+.walk-route-key {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-sm); color: var(--ink-600);
+}
+.route-key-pin {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font-size: 11px; font-weight: 750; color: #fff; margin-left: 4px;
+}
+.route-key-line { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: #1C2556; margin-left: 8px; }
+
+.route-pin-wrap { background: none; border: 0; }
+.route-pin {
+  position: relative;
+  box-sizing: border-box; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #fff; color: #1C2556; border: 3px solid #1C2556;
+  font: 800 13px/1 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(20,32,43,.35);
+}
+.route-pin-start, .route-key-pin.route-pin-start { background: #1C2556; color: #fff; border-color: #fff; }
+.route-pin-finish, .route-key-pin.route-pin-finish { background: #1C2556; color: #fff; border-color: #fff; border-radius: 7px; }
+.route-key-pin.route-pin-finish { border-radius: 5px; }
+.route-pin-leader {
+  position: absolute; left: 15px; top: 14px; height: 2px; transform-origin: 0 50%;
+  background: #1C2556; box-shadow: 0 0 0 1px rgba(255,255,255,.8);
+}
+.route-pin-tag {
+  position: absolute; left: 50%; top: -19px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  font: 700 10px/1.4 -apple-system, system-ui, sans-serif; letter-spacing: .02em; color: #fff;
+  box-shadow: 0 1px 2px rgba(20,32,43,.3);
+}
+.route-pin-tag-start { background: #1C2556; }
+.route-pin-tag-finish { background: #1C2556; }
+.route-pin-wrap.selected .route-pin { transform: scale(1.22); box-shadow: 0 0 0 4px var(--amber), 0 2px 6px rgba(20,32,43,.4); }
+.route-arrow-wrap { background: none; border: 0; pointer-events: none; }
+.route-arrow {
+  display: block; width: 0; height: 0; margin: 2px 0 0 2.5px;
+  border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+  border-left: 9px solid #1C2556; transform-origin: 4.5px 5px;
+  filter: drop-shadow(0 0 1.5px #fff);
+}
+.walk-route-map .leaflet-control-attribution { font-size: 10px !important; }
+/* The catalogue map lifts its credit above the tab bar; this map sits inside the page. */
+.walk-route-map .leaflet-bottom.leaflet-right { margin-bottom: 0; }
+.walk-stop.selected { box-shadow: 0 0 0 2px #1C2556, var(--sh-1); }
+.walk-stop.selected .walk-stop-num { background: #1C2556; color: #fff; }
+.walk-stop-num { position: relative; }
+.walk-stop-found {
+  position: absolute; right: -5px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--positive); color: #fff;
+}
+.walk-stop-found svg { width: 10px; height: 10px; }

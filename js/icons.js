@@ -33,6 +33,7 @@ const PATHS = {
   refresh:   `<path d="M20 12a8 8 0 1 1-2.6-5.9" ${stroke}/><path d="M20.4 3.9v4.6h-4.6" ${stroke}/>`,
   building:  `<path d="M5 20.4V5.2a1.6 1.6 0 0 1 1.6-1.6h6.6a1.6 1.6 0 0 1 1.6 1.6v15.2" ${stroke}/><path d="M14.8 9.6h3.6a1.6 1.6 0 0 1 1.6 1.6v9.2M3.4 20.4h17.2" ${stroke}/><path d="M8.2 7.6h3.4M8.2 11.4h3.4M8.2 15.2h3.4" ${stroke}/>`,
   trophy:    `<path d="M7.4 4.2h9.2v5a4.6 4.6 0 0 1-9.2 0z" ${stroke}/><path d="M7.4 5.8H4.9v1.4a3 3 0 0 0 2.6 3M16.6 5.8h2.5v1.4a3 3 0 0 1-2.6 3" ${stroke}/><path d="M12 13.8v3.4M8.6 20.2h6.8l-.7-3H9.3z" ${stroke}/>`,
+  expand:    `<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" ${stroke}/>`,
   photo:     `<rect x="3.6" y="5" width="16.8" height="14" rx="2.2" ${stroke}/><circle cx="9" cy="10" r="1.7" ${stroke}/><path d="m4.4 17.4 4.4-4.1a1.8 1.8 0 0 1 2.5 0l4.3 4.1M14.4 14.6l1.6-1.5a1.8 1.8 0 0 1 2.5 0l1.5 1.4" ${stroke}/>`,
   wiki:      `<path d="M3.2 6.6h4.2M16.6 6.6h4.2M9.4 6.6h4" ${stroke}/><path d="m5.3 6.6 4 10.8 3-7.2M12.3 10.2l2.7 7.2 3.6-10.8" ${stroke}/>`,
 };

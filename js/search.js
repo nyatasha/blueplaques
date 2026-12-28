@@ -28,7 +28,7 @@ function rank(plaque, q) {
   return 3;
 }
 
-function buildSuggestions(query) {
+export function buildSuggestions(query) {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
 

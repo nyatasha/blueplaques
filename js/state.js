@@ -33,6 +33,8 @@ export const state = {
   targetId: null,
   suggestedIds: [],       // recommendation history, for "Choose another" variety
   openPlaqueId: null,
+  /** { slug, index } when the open plaque was reached as a walk stop. */
+  walkStop: null,
 
   /**
    * Test override (see config.js). When true, a find counts as verified
@@ -50,6 +52,18 @@ export function setDataset({ plaques, byId, byCategory, places }) {
 }
 
 function persist() { storage.save(state.saved); }
+
+/**
+ * Packaged app only: installs the native durable store and adopts whichever
+ * copy of the save is newest (js/storage.js useDurable). Must run before
+ * anything reads progress. The website never calls it.
+ */
+export async function useDurableStore(backend) {
+  const { save, source } = await storage.useDurable(backend);
+  state.saved = save;
+  invalidate();
+  return source;
+}
 
 /* ── Collection ─────────────────────────────────────────────────────────── */
 

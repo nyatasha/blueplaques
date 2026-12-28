@@ -1,0 +1,39 @@
+/* iOS bundle only, and only with approved photos: styles for shell/photos.js. */
+.pq-thumb {
+  width: 72px; height: 72px; flex-shrink: 0;
+  border-radius: var(--r-md); object-fit: cover;
+  background: var(--ivory-2); box-shadow: var(--sh-1);
+}
+.pq-photo {
+  margin: 0 calc(var(--sp-5) * -1) var(--sp-4);
+  background: #EEF0EC;
+}
+.pq-hero-full {
+  display: block; width: 100%; height: auto; margin: 0;
+  aspect-ratio: auto;
+  max-height: min(58vh, 460px);
+  object-fit: contain;               /* the whole plaque, never cropped */
+  background: #EEF0EC;
+}
+.pq-photo-credit { padding: 0 var(--sp-5); background: var(--white); }
+.pq-photo-credit:empty { display: none; }
+.pq-credit { font-size: var(--fs-xs); color: var(--ink-500); }
+.pq-credit summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  min-height: var(--tap); cursor: pointer; list-style: none;
+}
+.pq-credit summary::-webkit-details-marker { display: none; }
+.pq-credit-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pq-credit-more { flex-shrink: 0; color: var(--blue); font-weight: 650; }
+.pq-credit[open] .pq-credit-sum { white-space: normal; }
+.pq-credit-body { padding-bottom: var(--sp-3); line-height: 1.5; color: var(--ink-600); overflow-wrap: anywhere; }
+.pq-credit-body p + p { margin-top: 4px; }
+.pq-credit-body a { color: var(--blue); }
+
+/* Over a bundled photo the bare close cross can vanish (pale walls, dark brick): give it a disc. */
+.sheet:has(.pq-photo) .sheet-close {
+  border-radius: 50%;
+  background: rgba(250, 248, 243, .9);
+  color: var(--ink-700, #2B3440);
+  box-shadow: 0 1px 4px rgba(20, 32, 43, .25);
+}

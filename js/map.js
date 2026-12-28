@@ -6,7 +6,8 @@
  * rebuilding.
  */
 
-import { MAP_START, LABEL_MIN_ZOOM, DISTANCE_FILTERS, BASEMAP } from './config.js';
+import { MAP_START, LABEL_MIN_ZOOM, DISTANCE_FILTERS, activeBasemap } from './config.js';
+import { QUIET_STREETS } from './basemap-style.js';
 import { state, isCollected } from './state.js';
 import { distanceMetres } from './geo.js';
 import { walkBySlug } from './walks.js';
@@ -97,25 +98,83 @@ function clusterIcon(group) {
 
 /* ── Setup ─────────────────────────────────────────────────────────────── */
 
+/**
+ * Raster tiles (the default), a single-file PMTiles vector basemap drawn by
+ * protomaps-leaflet, or none at all (`kind: 'none'`: plaques on a plain
+ * background). The renderer is only fetched when a PMTiles basemap is
+ * configured, so the raster path costs nothing extra.
+ */
+function addBasemap(cfg) {
+  if (cfg.kind === 'none') {
+    // No tile layer at all: only the credit for the plaque data.
+    map.attributionControl.addAttribution(cfg.attribution);
+    return;
+  }
+  basemapLayer(cfg, map);
+}
+
+/**
+ * Adds the configured basemap to `target`: the catalogue map, or the walk
+ * route overview (js/walk-route-map.js), which draws the same bundled file.
+ */
+export function basemapLayer(cfg, target) {
+  if (cfg.kind === 'pmtiles') {
+    const add = () => {
+      const pm = window.protomapsL;
+      // Our own flavour is turned into rules here; a built-in one by name.
+      const style = cfg.flavor === 'quiet-streets'
+        ? { paintRules: pm.paintRules(QUIET_STREETS), labelRules: streetLabels(pm, pm.labelRules(QUIET_STREETS, 'en')),
+            backgroundColor: QUIET_STREETS.background }
+        : { flavor: cfg.flavor, lang: 'en' };
+      pm.leafletLayer({
+        url: new URL(cfg.url, document.baseURI).href,
+        ...style,
+        maxZoom: cfg.maxZoom,
+        maxDataZoom: cfg.maxNativeZoom,
+        // Tiles outside the extract are never asked for.
+        ...(cfg.bounds ? { bounds: L.latLngBounds(cfg.bounds) } : {}),
+        attribution: cfg.attribution,
+      }).addTo(target);
+    };
+    if (window.protomapsL) { add(); return; }
+    const script = document.createElement('script');
+    script.src = cfg.renderer;
+    script.onload = add;
+    document.head.append(script);
+    return;
+  }
+  const tileOptions = {
+    subdomains: cfg.subdomains,
+    maxZoom: cfg.maxZoom,
+    maxNativeZoom: cfg.maxNativeZoom,
+    detectRetina: false,
+  };
+  L.tileLayer(cfg.url, { ...tileOptions, attribution: cfg.attribution }).addTo(target);
+  // Place names ride above the base so the grey canvas stays uncluttered.
+  if (cfg.labels) L.tileLayer(cfg.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(target);
+}
+
 export function initMap(handleSelect) {
   onSelect = handleSelect;
+  const basemap = activeBasemap();
 
   map = L.map('map', {
     zoomControl: false,
     attributionControl: true,
-    maxZoom: BASEMAP.maxZoom,
+    maxZoom: basemap.maxZoom,
+    // A bundled extract has edges: keep the camera where it has tiles.
+    ...(basemap.bounds ? { minZoom: basemap.minZoom, maxBounds: L.latLngBounds(basemap.bounds),
+                           maxBoundsViscosity: 1 } : {}),
     tap: true,
   }).setView(MAP_START.center, MAP_START.zoom);
+  // The app's street map credits OpenStreetMap first, in a short line that
+  // fits a small iPhone; Leaflet's notice is on the licences page instead.
+  if (basemap.kind === 'pmtiles') {
+    map.attributionControl.setPrefix(false);
+    map.getContainer().classList.add('street-map');   // larger credit text (css/map.css)
+  }
 
-  const tileOptions = {
-    subdomains: BASEMAP.subdomains,
-    maxZoom: BASEMAP.maxZoom,
-    maxNativeZoom: BASEMAP.maxNativeZoom,
-    detectRetina: false,
-  };
-  L.tileLayer(BASEMAP.url, { ...tileOptions, attribution: BASEMAP.attribution }).addTo(map);
-  // Place names ride above the base so the grey canvas stays uncluttered.
-  if (BASEMAP.labels) L.tileLayer(BASEMAP.labels, { ...tileOptions, pane: 'shadowPane' }).addTo(map);
+  addBasemap(basemap);
 
   cluster = L.markerClusterGroup({
     showCoverageOnHover: false,
@@ -178,6 +237,19 @@ function syncZoomClass() {
   qs('#map')?.classList.toggle('zoomed-out', map.getZoom() < LABEL_MIN_ZOOM);
 }
 
+/**
+ * A screen-reader name for the pin: Leaflet gives a div icon role="button" but
+ * only a `title`, which iconic pins leave empty because their name is already
+ * printed beside them. The element is replaced on every icon swap and created
+ * only when the cluster first shows the marker, so this runs on both.
+ */
+function labelMarker(marker) {
+  const el = marker.getElement();
+  if (!el) return;
+  const p = marker._plaque;
+  el.setAttribute('aria-label', isCollected(p.id) ? `${p.title}, found` : p.title);
+}
+
 export function buildMarkers() {
   for (const plaque of state.plaques) {
     const marker = L.marker([plaque.lat, plaque.lng], {
@@ -188,6 +260,7 @@ export function buildMarkers() {
       title: plaque.fame >= 3 ? '' : plaque.title,
     });
     marker._plaque = plaque;
+    marker.on('add', () => labelMarker(marker));
     marker.on('click', () => onSelect(plaque.id, { from: 'marker' }));
     if (plaque.fame >= 3) {
       marker.bindTooltip(esc(plaque.title), {
@@ -272,6 +345,7 @@ export function refreshMarker(id, { pop = false } = {}) {
   if (!marker || !plaque) return;
   const icon = buildIcon(plaque);
   marker.setIcon(icon);
+  labelMarker(marker);
   const tip = marker.getTooltip();
   if (tip) {
     // Keep the iconic name label clear of the selection rings.
@@ -374,6 +448,23 @@ function centreFor(latlng, zoom) {
   return map.unproject(map.project(latlng, zoom).subtract(shift), zoom);
 }
 
+/**
+ * Street names repeat along their street every STREET_LABEL_REPEAT_PX instead
+ * of the renderer's 250 px. On a phone the map between the search bar and a
+ * plaque card is about 240 px tall, so a name drawn once per 250 px often lands
+ * under the controls (Session 7: "Tite Street" under the category chips while
+ * its own walk stop was open). The renderer also uses this distance to drop
+ * repeats of the same name, so names stay at least this far apart.
+ */
+const STREET_LABEL_REPEAT_PX = 130;
+function streetLabels(pm, rules) {
+  const fixed = { get: () => STREET_LABEL_REPEAT_PX };
+  for (const r of rules) {
+    if (r.dataLayer === 'roads' && r.symbolizer instanceof pm.LineLabelSymbolizer) r.symbolizer.repeatDistance = fixed;
+  }
+  return rules;
+}
+
 /** Pan only if `latlng` has ended up under the UI or too near an edge. */
 function keepInView(latlng) {
   const size = map.getSize();
@@ -417,13 +508,17 @@ export function focusPlaque(id, { zoom = 16, animate = true } = {}) {
   // Opening a plaque usually re-applies the filters first. If that load ends
   // during a zoom animation the cluster group adds markers against stale
   // bounds and some never appear, so the camera waits for it.
-  whenLayersReady(() => {
+  const go = () => {
     if (run !== focusRun) return;
+    // Leaflet ignores setView while a zoom animation is running (a tap during
+    // the start-up fit, say), so the camera would stay at that zoom.
+    if (map._animatingZoom) { map.once('zoomend', go); return; }
     // setView fires moveend even when there is nowhere to go, and
     // synchronously when it does not animate, so the listener goes on first.
     map.once('moveend', reveal);
     map.setView(centreFor(latlng, target), target, { animate });
-  });
+  };
+  whenLayersReady(go);
 }
 
 export function fitToIds(ids) {
@@ -432,6 +527,16 @@ export function fitToIds(ids) {
   if (!points.length) return;
   if (points.length === 1) { focusPlaque(ids[0], { zoom: 16 }); return; }
   map.fitBounds(L.latLngBounds(points), { padding: [60, 90], maxZoom: 16 });
+}
+
+/**
+ * Can the map show this position? Always on the website (tiles everywhere);
+ * in the app only inside the bundled street map's area, because the camera is
+ * held inside it.
+ */
+export function canShow(pos) {
+  const b = activeBasemap().bounds;
+  return !b || L.latLngBounds(b).contains([pos.lat, pos.lng]);
 }
 
 export function centreOnUser(pos, { zoom = 15 } = {}) {

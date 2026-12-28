@@ -1,0 +1,7 @@
+{
+  "_comment": "Public identity on the app's privacy and support pages: set both before submitting the app. website_pages stays false until the website's own pages are approved (scripts/generate_info_pages.py).",
+  "developer_name": null,
+  "contact_email": null,
+  "website_pages": false,
+  "updated": "27 December 2026"
+}

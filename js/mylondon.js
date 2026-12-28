@@ -34,6 +34,9 @@ function overview(p) {
         <div class="notice-title">Nothing uncovered yet</div>
         <p>Open the map, find a plaque you have walked past — or one you have not — and collect your first discovery.</p>
         <button type="button" class="btn btn-primary" data-act="go-map">${icon('map')} Explore the map</button>
+        <button type="button" class="btn btn-ghost btn-block btn-sm" data-act="backup" style="margin-top:var(--sp-3)">
+          ${icon('refresh')} Bring a collection here
+        </button>
       </div>`;
   }
 
@@ -107,15 +110,17 @@ function overview(p) {
     </button>
     <button type="button" class="btn btn-ghost btn-block btn-sm" data-act="backup"
             style="margin-top:var(--sp-2)">
-      ${icon('refresh')} Move to another browser
+      ${icon('refresh')} ${globalThis.LU_ENV?.packaged ? 'Move to another device' : 'Move to another browser'}
     </button>
-    <button type="button" class="btn btn-ghost btn-block btn-sm" data-act="install"
+    ${globalThis.LU_ENV?.packaged ? '' : `<button type="button" class="btn btn-ghost btn-block btn-sm" data-act="install"
             style="margin-top:var(--sp-2)">
       ${icon('bookmark')} Add to Home Screen
-    </button>
+    </button>`}
     <p class="backup-note" style="text-align:center">
-      Saved in this browser only. Adding London Uncovered to your Home Screen —
-      or taking a backup link — keeps your collection safe.
+      ${globalThis.LU_ENV?.packaged
+        ? 'Saved on this device. A backup link moves your collection to another device or browser.'
+        : `Saved in this browser only. Adding London Uncovered to your Home Screen —
+      or taking a backup link — keeps your collection safe.`}
     </p>`;
 }
 

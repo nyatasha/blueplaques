@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- London Uncovered app icon, concept B "Georgian doorway" (Session 7, 2026-12-10).
+       Original artwork: simple shapes, no lettering, no English Heritage logo.
+       Full-bleed square; iOS applies the rounded mask. Render: scripts/ios/icon/render_icon.py -->
+  <rect width="100" height="100" fill="#B5764F"/>
+  <path d="M22 100V50A20 20 0 0 1 62 50V100Z" fill="#EFE8D8"/>
+  <path d="M28 50A14 14 0 0 1 56 50Z" fill="#F3DFA0"/>
+  <path d="M42 50V36M42 50L32.1 40.1M42 50L51.9 40.1M28 50H56" stroke="#1E2A3A" stroke-width="1.8" fill="none"/>
+  <rect x="28" y="51.5" width="28" height="48.5" fill="#1E2A3A"/>
+  <circle cx="51" cy="77" r="1.8" fill="#D9A93E"/>
+  <rect x="18" y="95" width="48" height="5" fill="#D9D0BD"/>
+  <circle cx="78" cy="30" r="13" fill="#1456A0"/>
+  <circle cx="78" cy="30" r="10.8" fill="none" stroke="#F4EFE3" stroke-width="1.6"/>
+</svg>

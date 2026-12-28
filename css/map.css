@@ -21,6 +21,10 @@
   text-overflow: ellipsis;
 }
 .leaflet-control-attribution a { color: var(--ink-600) !important; }
+/* iOS app street map: the OpenStreetMap credit must stay readable on a small
+   iPhone (OSMF attribution guidelines: legible, in a corner of the map). */
+.street-map .leaflet-control-attribution { font-size: 11px !important; background: rgba(255,255,255,.9) !important; }
+.street-map .leaflet-control-attribution a { color: var(--ink-700, #2B3440) !important; }
 .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--nav-h) + var(--safe-b)); }
 
 /* ── Markers ───────────────────────────────────────────────────────────── */
@@ -165,7 +169,33 @@
   flex: 1; min-width: 0;
   border: 0; outline: none; background: none;
   padding: 0 var(--sp-2);
-  font-size: var(--fs-base);
+  /* 16px, not --fs-base (15px): iOS zooms the page into any focused field
+     smaller than 16px and leaves it zoomed, which pushed the tab bar off its
+     touch targets in the app (Session 4 device tests). */
+  font-size: 16px;
+}
+/* iOS can draw the caret of the empty search field above the field (owner
+   report, iOS 27 on iPhone 17 Pro). While the field is empty, hide that caret
+   and draw one where the first letter will appear: after the pill's padding,
+   the 17px icon and the field's own padding, centred, sized and coloured like
+   the iOS caret. Typing hands over to the real caret. */
+@supports (-webkit-touch-callout: none) {
+  #search:placeholder-shown { caret-color: transparent; }
+  .searchbox:has(#search:focus:placeholder-shown)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--sp-4) + 17px + var(--sp-2));
+    top: 50%;
+    width: 2px; height: 19px; margin-top: -9.5px;
+    border-radius: 1px;
+    background: #426BF2;
+    pointer-events: none;
+    animation: lu-caret-blink 1s steps(1) infinite;
+  }
+  @keyframes lu-caret-blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .searchbox:has(#search:focus:placeholder-shown)::after { animation: none; }
+  }
 }
 #search::placeholder { color: var(--ink-400); }
 #search::-webkit-search-cancel-button { display: none; }
@@ -251,6 +281,15 @@
 .map-btn:active { transform: scale(.94); }
 .map-btn svg { width: 21px; height: 21px; }
 .map-btn[data-active="true"] { color: #1A73E8; }
+/* The app's Near you button carries its name (js/app.js, LU_ENV.nearYouButton). */
+#map-actions { align-items: flex-end; }
+.map-btn.map-btn-label {
+  width: auto; min-width: 46px; height: auto; min-height: 46px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm); font-weight: 650; color: var(--ink-800);
+}
 .map-btn.locating svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

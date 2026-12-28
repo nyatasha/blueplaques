@@ -1,0 +1,30 @@
+{
+  "_comment": "Synthetic save in the exact localStorage shape written under key 'londonUncovered:v0' (js/storage.js, SCHEMA_VERSION 1). Expected values were computed independently of the app code (Python, 2026-12-08) and are asserted by tests/ios/baseline.test.mjs. '99999999' is deliberately absent from the dataset; 'futureField' is deliberately unknown.",
+  "storageKey": "londonUncovered:v0",
+  "save": {
+    "version": 1,
+    "collected": {
+      "287":      { "collectedAt": "2026-11-01T10:00:00.000Z", "verified": true,  "seq": 1 },
+      "63":       { "collectedAt": "2026-11-01T10:05:00.000Z", "verified": false, "seq": 2 },
+      "505":      { "collectedAt": "2026-11-02T15:30:00.000Z", "verified": true,  "seq": 3 },
+      "41802":    { "collectedAt": "2026-11-03T09:00:00.000Z", "verified": false, "seq": 4 },
+      "99999999": { "collectedAt": "2026-11-04T09:00:00.000Z", "verified": false, "seq": 5 }
+    },
+    "unlockedAchievements": {},
+    "completedQuests": {},
+    "settings": {},
+    "futureField": { "ignored": true }
+  },
+  "expected": {
+    "count": 4,
+    "xp": 155,
+    "xpBreakdown": { "287": 60, "63": 25, "505": 20, "41802": 50 },
+    "level": 2,
+    "verified": 2,
+    "iconic": 2,
+    "famous": 1,
+    "chelseaRiversideFound": 3,
+    "backupToken": "lu1-7z.g0m.1-1r.g0m-e1.g0n.1-w96.g0o-1njchr.g0p",
+    "backupTokenNote": "The encoder does not know the dataset, so the unknown id 99999999 (base36 1njchr) is carried; restore drops it via knownIds."
+  }
+}

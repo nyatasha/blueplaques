@@ -1,0 +1,4 @@
+{
+  "_comment": "Plaque photos the iOS app may ship. EMPTY: the app holds no plaque photo. A photo ships only if its plaque id is a key here with every field scripts/ios/photo_gate.py REQUIRED lists; 'approved' is the date the owner cleared that photo's rights for App Store distribution (a licence check alone is not approval). The file goes in photos/<id>.webp (gitignored).",
+  "photos": {}
+}

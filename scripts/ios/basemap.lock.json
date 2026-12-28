@@ -1,0 +1,34 @@
+{
+  "_comment": "The exact offline London map the iOS app bundles. scripts/ios/build_www.py refuses to build unless basemap/<file> has this SHA-256. Reproduce or check with scripts/ios/extract_basemap.sh (docs: docs/ios-rights.md §15).",
+  "file": "london-20261210-z14.pmtiles",
+  "bytes": 56543794,
+  "sha256": "d4bedd2e55074dda09746278ea1834069288ae4b1a28a8c2223d4a58b94705cf",
+  "tiles": 1707,
+  "zoom": [0, 14],
+  "bbox": "-0.5103,51.2868,0.3340,51.6919",
+  "bbox_note": "Greater London (W,S,E,N). Every plaque lies inside -0.410,51.331 to 0.130,51.654.",
+  "source": {
+    "publisher": "Protomaps (official daily build of the Protomaps Basemap, OpenStreetMap data)",
+    "build": "20261210",
+    "url": "https://build.protomaps.com/20261210.pmtiles",
+    "basemap_version": "4.15.2",
+    "planet_bytes": 140353512587,
+    "planet_b3sum": "6ae79934e841a73030a71c5f523fba80affc7ae405ae68e69aadecd5b15f99c1",
+    "uploaded": "2026-12-10T08:56:24.345Z",
+    "osm_replication_time": "2026-12-10T04:00:00Z",
+    "osm_replication_seq": 124845,
+    "builds_index": "https://build-metadata.protomaps.dev/builds.json",
+    "licence": "ODbL 1.0 (OpenStreetMap); Protomaps classifies the download as an ODbL Produced Work"
+  },
+  "extract": {
+    "tool": "go-pmtiles",
+    "tool_version": "v1.31.2",
+    "tool_module_sum": "h1:xYXagv2oKJarheCdOIGg8MvYRp8Y03MBs9jegxf4NDQ=",
+    "install": "go install github.com/protomaps/go-pmtiles@v1.31.2",
+    "command": "go-pmtiles extract https://build.protomaps.com/20261210.pmtiles basemap/london-20261210-z14.pmtiles --bbox=-0.5103,51.2868,0.3340,51.6919 --maxzoom=14 --download-threads=8",
+    "date": "2026-12-10",
+    "deterministic": "two independent runs on 2026-12-10 gave byte-identical files (same SHA-256)"
+  },
+  "public_copy_url": null,
+  "public_copy_note": "Set to the URL where the owner publishes this exact file (ODbL §4.6/§4.7 copy). build_www.py prints a warning while it is null: such a build is for the owner's own devices only."
+}
