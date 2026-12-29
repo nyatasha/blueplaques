@@ -148,7 +148,7 @@ def basemap_readme(lock, public_url):
     copy_line = (f"A copy of this exact file is available free of charge at:\n  {public_url}\n"
                  if public_url else
                  "A public download of this exact file has not been published yet.\n")
-    return f"""london.pmtiles: offline street map of Greater London used by the London Uncovered app
+    return f"""london.pmtiles: offline street map of Greater London used by the Once Lived Here: London app
 
 Map data (c) OpenStreetMap contributors. https://www.openstreetmap.org/copyright
 Contains information from OpenStreetMap, which is made available here under the
@@ -401,7 +401,7 @@ The map file is offered under ODbL 1.0, and nothing in this app&rsquo;s terms li
 you in it.</p>
 {copy_offer}
 <p>The plaques drawn on the map are not OpenStreetMap data: they come from OpenPlaques (below). Walk descriptions,
-notes and the app itself are London Uncovered&rsquo;s own.</p>
+notes and the app itself are Once Lived Here: London&rsquo;s own.</p>
 <details><summary>Open Database License (ODbL) 1.0, full text</summary>
 <pre>{esc(read(os.path.join(ROOT, "scripts", "ios", "licences", "ODbL-1.0.txt")))}</pre></details>"""
     photo_note = ('<h2 id="photos">Plaque photos</h2>\n<p>Every plaque photo is credited on its card and on the '
@@ -409,7 +409,7 @@ notes and the app itself are London Uncovered&rsquo;s own.</p>
     write(os.path.join(APP, "licences.html"), f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Map data and open-source licences — London Uncovered</title>
+<title>Map data and open-source licences — Once Lived Here: London</title>
 <style>body{{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 32px;color:#14202B}}
 pre{{white-space:pre-wrap;font-size:12px;background:#F2F4F7;padding:12px;border-radius:8px}}h2{{font-size:17px;margin-top:28px}}
 summary{{font-weight:600;padding:8px 0;color:#1456A0}}code{{font-size:13px}}

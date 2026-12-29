@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
-  <!-- London Uncovered app icon, concept B "Georgian doorway" (Session 7, 2026-12-10).
+  <!-- Once Lived Here: London app icon, concept B "Georgian doorway" (Session 7, 2026-12-10).
        Original artwork: simple shapes, no lettering, no English Heritage logo.
        Full-bleed square; iOS applies the rounded mask. Render: scripts/ios/icon/render_icon.py -->
   <rect width="100" height="100" fill="#B5764F"/>

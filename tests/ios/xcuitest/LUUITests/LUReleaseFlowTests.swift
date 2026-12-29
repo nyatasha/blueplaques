@@ -313,7 +313,7 @@ extension LUUITests {
     func testR4AboutLicencesOrientation() throws {
         let app = launch()
         let web = waitBoot(app)
-        tapSettled(labelled(web.buttons, "==", "About London Uncovered"))
+        tapSettled(labelled(web.buttons, "==", "About Once Lived Here: London"))
         let privacy = labelled(web.staticTexts, "BEGINSWITH", "This app makes no network requests of its own")
         check("About: app privacy wording", privacy.waitForExistence(timeout: 15), privacy.exists ? String(privacy.label.prefix(80)) : "missing")
         check("About: no browser wording", !labelled(web.staticTexts, "CONTAINS", "browser's local storage").exists)
@@ -350,7 +350,7 @@ extension LUUITests {
         // Privacy policy and support, inside the app (guidelines 5.1.1(i), 1.5).
         for (link, title, line) in [("Privacy policy", "Privacy policy", "The app collects no data about you."),
                                     ("Support", "Support", "Common questions")] {
-            tapSettled(labelled(web.buttons, "==", "About London Uncovered"))
+            tapSettled(labelled(web.buttons, "==", "About Once Lived Here: London"))
             let a = labelled(web.links, "==", link)
             _ = a.waitForExistence(timeout: 10)
             scrollIntoView(app, a)

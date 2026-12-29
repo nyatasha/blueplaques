@@ -1,6 +1,6 @@
 import XCTest
 
-/// UI tests for the installed London Uncovered app, run by tests/ios/device_tests.py.
+/// UI tests for the installed Once Lived Here: London app, run by tests/ios/device_tests.py.
 ///
 /// They drive the app already installed on the simulator by bundle id (this
 /// project has no app target), with real system taps through XCUITest. All

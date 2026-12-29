@@ -1,5 +1,5 @@
 /*
- * London Uncovered: iOS bundle only. Copied to www/blueplaques/js/app-env.js by
+ * Once Lived Here: London: iOS bundle only. Copied to www/blueplaques/js/app-env.js by
  * scripts/ios/build_www.py and loaded as a classic script before js/app.js.
  * The website never loads this file.
  *

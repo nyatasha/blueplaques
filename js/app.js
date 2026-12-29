@@ -1,5 +1,5 @@
 /**
- * London Uncovered — bootstrap and orchestration.
+ * Once Lived Here: London — bootstrap and orchestration.
  *
  * Owns the tab shell, wires the feature modules to each other, and runs the
  * collect flow (award XP → update marker → re-evaluate quests and achievements
@@ -248,9 +248,9 @@ async function onNearYou() {
 
 /** What went wrong, in words, and what still works. Location is optional. */
 function browseCopy(reason) {
-  const where = inApp() ? 'in the Settings app, under London Uncovered' : 'in your browser settings for this site';
+  const where = inApp() ? 'in the Settings app, under Once Lived Here' : 'in your browser settings for this site';
   if (reason === 'denied') return {
-    title: 'Location is off for London Uncovered',
+    title: 'Location is off for Once Lived Here: London',
     body: `You can still find every plaque: search by name or street, follow a walk, or start with the best known below. To use Near you, turn on Location ${where}.`,
     retry: false,
   };
@@ -322,7 +322,7 @@ function verifiedFor(plaque) {
 function setVerifyAnywhere(on) {
   state.verifyAnywhere = !!on;
   if (state.verifyAnywhere) {
-    console.info('[London Uncovered] Test mode: finds collect as verified without a location check. Reload without ?verify=anywhere for normal behaviour.');
+    console.info('[Once Lived Here: London] Test mode: finds collect as verified without a location check. Reload without ?verify=anywhere for normal behaviour.');
   }
   refresh({ rerenderSheet: true });
   return state.verifyAnywhere;
@@ -480,7 +480,7 @@ function locationDeniedMessage(reason = 'denied') {
     body: reason === 'off'
       ? 'Use location to find discoveries near you. Turn on Location Services in Settings, Privacy & Security.'
       : inApp()
-        ? 'Use location to find discoveries near you. You can turn it on in the Settings app, under London Uncovered.'
+        ? 'Use location to find discoveries near you. You can turn it on in the Settings app, under Once Lived Here.'
         : 'Use location to find discoveries near you. You can turn it back on in your browser settings for this site.',
     primary: { label: 'Try again', onClick: () => { state.locationStatus = 'idle'; useLocation(); } },
   });
@@ -569,7 +569,7 @@ function openInstallSheet({ manual = false } = {}) {
          <div class="install-step"><span class="install-num">2</span>
            ${icon('bookmark')}<span>Choose <strong>Add to Home Screen</strong></span></div>
          <div class="install-step"><span class="install-num">3</span>
-           ${icon('check')}<span>Open London Uncovered from there from now on</span></div>
+           ${icon('check')}<span>Open Once Lived Here: London from there from now on</span></div>
        </div>`;
 
   qs('#install-body').innerHTML = `
@@ -587,7 +587,7 @@ async function runInstall() {
   trackEvent('install_outcome', { outcome });
   sheets.install.close();
   if (outcome === 'accepted') {
-    toast({ eyebrow: 'Added', title: 'London Uncovered is on your Home Screen',
+    toast({ eyebrow: 'Added', title: 'Once Lived Here: London is on your Home Screen',
             desc: 'Your collection is safe there.', iconName: 'check', gold: false });
   }
 }
@@ -753,13 +753,13 @@ async function share() {
 
 async function doShare(mode) {
   const p = store.progress();
-  const text = `I have uncovered ${p.count} of London's hidden stories with London Uncovered.`;
+  const text = `I have uncovered ${p.count} of London's hidden stories with Once Lived Here: London.`;
   const url = publicBase().split('#')[0].split('?')[0];
 
   if (mode === 'link') {
     trackEvent('share_mode', { mode: 'link' });
     try {
-      if (navigator.share) await navigator.share({ title: 'London Uncovered', text, url });
+      if (navigator.share) await navigator.share({ title: 'Once Lived Here: London', text, url });
       else {
         await navigator.clipboard.writeText(`${text} ${url}`);
         toast({ eyebrow: 'Copied', title: 'Link copied', iconName: 'check', gold: false });
@@ -832,7 +832,7 @@ function openBackup() {
     <p style="font-size:var(--fs-sm);color:var(--ink-600);line-height:1.6">
       This link carries your ${fmtNumber(p.count)} ${p.count === 1 ? 'discovery' : 'discoveries'}.
       ${inApp()
-        ? 'Paste it into London Uncovered on another iPhone, or open it in a browser, and your collection continues there.'
+        ? 'Paste it into Once Lived Here: London on another iPhone, or open it in a browser, and your collection continues there.'
         : 'Open it in another browser — or on another device — and your collection continues from here.'}
     </p>
     <label class="sr-only" for="backup-url">Your backup link</label>
@@ -859,7 +859,7 @@ function importBlock() {
   return `
     <div class="backup-import">
       <h3 class="backup-import-title">Bring a collection here</h3>
-      <p class="backup-note">Paste a backup link from London Uncovered on the web or another device.
+      <p class="backup-note">Paste a backup link from Once Lived Here: London on the web or another device.
         Its discoveries are added to what is saved ${savedHere()} — nothing is replaced.</p>
       <label class="sr-only" for="backup-paste">Backup link to add</label>
       <textarea class="backup-link" id="backup-paste" rows="3" autocapitalize="off" autocomplete="off"
@@ -873,7 +873,7 @@ function importBlock() {
 
 const IMPORT_ERRORS = {
   empty: 'Paste a backup link first.',
-  'not-a-backup': "That doesn't look like a London Uncovered backup link.",
+  'not-a-backup': "That doesn't look like a Once Lived Here: London backup link.",
   damaged: 'This link looks incomplete or damaged. Copy the whole link again and paste it here.',
   unknown: 'None of the discoveries in this link are on this map.',
 };
@@ -904,7 +904,7 @@ async function copyBackupLink(mode) {
   if (!url) return;
   try {
     if (mode === 'share' && navigator.share) {
-      await navigator.share({ title: 'My London Uncovered collection', url });
+      await navigator.share({ title: 'My Once Lived Here: London collection', url });
       backupLinkCopied = true;
       return;
     }
@@ -1167,7 +1167,17 @@ function bootError(err) {
   qs('#boot').hidden = false;
 }
 
+/** On a phone the map controls sit below the brand bar, which gains a second row at larger text sizes. */
+function followBrandbar() {
+  const bar = qs('#brandbar');
+  if (!bar || !window.ResizeObserver) return;
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--brandbar-h', `${bar.offsetHeight}px`);
+  }).observe(bar);
+}
+
 function wire() {
+  followBrandbar();
   sheets.plaque = new Sheet('#sheet-plaque', {
     onClose: () => { state.openPlaqueId = null; mapView.syncSelection(); },
   });
@@ -1309,7 +1319,7 @@ async function boot() {
     try {
       await store.useDurableStore(window.LU_DURABLE);
     } catch (err) {
-      console.warn('[London Uncovered] durable store unavailable', err);
+      console.warn('[Once Lived Here: London] durable store unavailable', err);
     }
   }
   // Derived from the progress already in localStorage, so the return-visit

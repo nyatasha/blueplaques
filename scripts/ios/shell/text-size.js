@@ -1,5 +1,5 @@
 /*
- * London Uncovered: iOS bundle only. Copied to www/blueplaques/js/text-size.js
+ * Once Lived Here: London: iOS bundle only. Copied to www/blueplaques/js/text-size.js
  * by scripts/ios/build_www.py and loaded as a classic script in <head>.
  * The website never loads this file.
  *

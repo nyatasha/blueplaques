@@ -1,5 +1,5 @@
 /**
- * London Uncovered — shared constants.
+ * Once Lived Here: London — shared constants.
  *
  * Nothing here is derived from the dataset at build time: totals, category
  * counts and percentages are all computed at runtime from the loaded GeoJSON

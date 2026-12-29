@@ -1,5 +1,5 @@
 /*
- * London Uncovered: iOS bundle only. Copied to www/blueplaques/js/durable-store.js
+ * Once Lived Here: London: iOS bundle only. Copied to www/blueplaques/js/durable-store.js
  * by scripts/ios/build_www.py and loaded as a classic script before js/app.js.
  * The website never loads this file.
  *
@@ -22,7 +22,7 @@
   if (!C || typeof C.nativePromise !== 'function' ||
       !(typeof C.isPluginAvailable === 'function' && C.isPluginAvailable('Preferences'))) {
     window.LU_DURABLE_MISSING = 'Capacitor Preferences plugin not available';
-    console.warn('[London Uncovered] ' + window.LU_DURABLE_MISSING + '; progress is kept in localStorage only');
+    console.warn('[Once Lived Here: London] ' + window.LU_DURABLE_MISSING + '; progress is kept in localStorage only');
     return;
   }
   window.LU_DURABLE = Object.freeze({

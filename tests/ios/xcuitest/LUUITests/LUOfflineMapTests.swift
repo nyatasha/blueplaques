@@ -219,7 +219,7 @@ extension LUUITests {
         } else {
             check("iOS asks for location after Near you", false, "no alert within 15 s")
         }
-        let denied = labelled(web.staticTexts, "==", "Location is off for London Uncovered")
+        let denied = labelled(web.staticTexts, "==", "Location is off for Once Lived Here: London")
         check("denied: Near you explains", denied.waitForExistence(timeout: 20))
         screen("M1-11-near-you-denied")
         tapSettled(labelled(web.buttons, "==", "Close"))

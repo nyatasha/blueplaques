@@ -6,30 +6,30 @@
   <meta name="theme-color" content="#1456A0">
   <meta name="color-scheme" content="light">
 
-  <title>London Uncovered — London Blue Plaques Map &amp; History Quest</title>
+  <title>Once Lived Here: London — Blue Plaques Map &amp; History Quest</title>
   <meta name="description" content="Explore London's blue plaques on an interactive map. Discover famous writers, artists, scientists and cultural figures, find plaques near you and track what you've uncovered.">
   <link rel="canonical" href="https://nyatasha.github.io/blueplaques/">
 
   <!-- Open Graph -->
   <meta property="og:type"        content="website">
-  <meta property="og:site_name"   content="London Uncovered">
+  <meta property="og:site_name"   content="Once Lived Here: London">
   <meta property="og:url"         content="https://nyatasha.github.io/blueplaques/">
-  <meta property="og:title"       content="London Uncovered — London Blue Plaques Map &amp; History Quest">
+  <meta property="og:title"       content="Once Lived Here: London — Blue Plaques Map &amp; History Quest">
   <meta property="og:description" content="Explore London's blue plaques on an interactive map. Discover famous writers, artists, scientists and cultural figures, find plaques near you and track what you've uncovered.">
   <meta property="og:image"       content="https://nyatasha.github.io/blueplaques/assets/social/og-cover.png">
   <meta property="og:image:width"  content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt"    content="London Uncovered — a blue plaque on a warm ivory ground, above the line: discover the stories hiding around you.">
+  <meta property="og:image:alt"    content="Once Lived Here: London — a blue plaque on a warm ivory ground, above the line: discover the stories hiding around you.">
   <meta property="og:locale"      content="en_GB">
 
   <!-- Twitter -->
   <meta name="twitter:card"        content="summary_large_image">
-  <meta name="twitter:title"       content="London Uncovered — London Blue Plaques Map">
+  <meta name="twitter:title"       content="Once Lived Here: London — Blue Plaques Map">
   <!--gen:twitter-description-->
   <meta name="twitter:description" content="Explore 1,001 English Heritage blue plaques in London. Find discoveries near you and collect the stories you uncover.">
   <!--/gen:twitter-description-->
   <meta name="twitter:image"       content="https://nyatasha.github.io/blueplaques/assets/social/og-cover.png">
-  <meta name="twitter:image:alt"   content="London Uncovered — a blue plaque on a warm ivory ground, above the line: discover the stories hiding around you.">
+  <meta name="twitter:image:alt"   content="Once Lived Here: London — a blue plaque on a warm ivory ground, above the line: discover the stories hiding around you.">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -37,7 +37,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/app-icons/icon-32.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="London Uncovered">
+  <meta name="apple-mobile-web-app-title" content="Once Lived Here">
 
   <!-- Structured data -->
   <!--gen:jsonld-->
@@ -45,7 +45,7 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "London Uncovered",
+    "name": "Once Lived Here: London",
     "alternateName": "London Blue Plaques Map",
     "url": "https://nyatasha.github.io/blueplaques/",
     "description": "Interactive map of 1,001 English Heritage blue plaques in London. Explore by category, find blue plaques near you and collect the discoveries you make.",
@@ -95,7 +95,7 @@
        a crawler and a screen reader both find it, and shown by the brand bar.
        The <h1>s inside the Walks, Quest and My London screens are scoped to
        those sections. -->
-  <h1 class="sr-only">London Uncovered — an interactive map of London's blue plaques</h1>
+  <h1 class="sr-only">Once Lived Here: London — an interactive map of London's blue plaques</h1>
 
   <div id="map" role="application" aria-label="Map of London blue plaques"></div>
 
@@ -105,15 +105,17 @@
     <header id="brandbar">
       <div class="brand">
         <span class="brand-disc" aria-hidden="true"></span>
-        <span class="brand-name">London Uncovered</span>
+        <span class="brand-name">Once Lived Here: London</span>
       </div>
-      <button type="button" id="counter" class="counter" aria-label="Your discoveries — open My London">
-        <span class="counter-dot" aria-hidden="true"></span>
-        <span id="counter-value"><strong>0</strong> / 0</span>
-      </button>
-      <button type="button" id="about-open" class="icon-btn" aria-label="About London Uncovered">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.05" fill="currentColor"/></svg>
-      </button>
+      <div class="brand-side">
+        <button type="button" id="counter" class="counter" aria-label="Your discoveries — open My London">
+          <span class="counter-dot" aria-hidden="true"></span>
+          <span id="counter-value"><strong>0</strong> / 0</span>
+        </button>
+        <button type="button" id="about-open" class="icon-btn" aria-label="About Once Lived Here: London">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.05" fill="currentColor"/></svg>
+        </button>
+      </div>
     </header>
 
     <!-- ── Bottom navigation ────────────────────────────────────────── -->
@@ -277,7 +279,7 @@
   </section>
 
   <!-- About sheet — also the crawlable description of the product (PRD §68) -->
-  <section id="sheet-about" class="sheet" role="dialog" aria-label="About London Uncovered" tabindex="-1" inert>
+  <section id="sheet-about" class="sheet" role="dialog" aria-label="About Once Lived Here: London" tabindex="-1" inert>
     <div class="sheet-grip" role="button" tabindex="0" aria-label="Collapse"></div>
     <div class="sheet-head">
       <h2>About</h2>
@@ -287,8 +289,8 @@
     </div>
     <div class="sheet-body">
       <div id="about-content">
-        <h2>London Uncovered</h2>
-        <p><strong>London Uncovered</strong> is an interactive map of London's blue plaques and a light exploration
+        <h2>Once Lived Here: London</h2>
+        <p><strong>Once Lived Here: London</strong> is an interactive map of London's blue plaques and a light exploration
            game built on top of it. Explore the map, find plaques near you, and collect the discoveries you make.
            Your progress is saved in this browser — there is no account and nothing to sign up for.</p>
 
@@ -361,7 +363,7 @@
            (public domain). Fame tiers are derived from Wikipedia monthly pageview counts. <span id="map-credit">Map data
            &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap
            contributors</a>, available under the Open Database License; map images from OpenStreetMap.</span>
-           London Uncovered is an independent project and is not affiliated with or endorsed by English Heritage.</p>
+           Once Lived Here: London is an independent project and is not affiliated with or endorsed by English Heritage.</p>
       </div>
       <button type="button" id="reset-progress" class="btn btn-ghost btn-block btn-sm"
               style="margin-top:var(--sp-6);color:var(--negative)">Reset my progress</button>
@@ -378,14 +380,14 @@
 <div id="boot">
   <div class="boot-card">
     <div class="boot-mark"></div>
-    <h2>London Uncovered</h2>
+    <h2>Once Lived Here: London</h2>
     <p>Discover the stories hiding around you.</p>
   </div>
 </div>
 
 <noscript>
   <div style="padding:28px 22px;max-width:44rem;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.6">
-    <h1 style="font-size:1.4rem;margin-bottom:.6rem">London Uncovered — London Blue Plaques Map</h1>
+    <h1 style="font-size:1.4rem;margin-bottom:.6rem">Once Lived Here: London — London Blue Plaques Map</h1>
     <!--gen:noscript-intro-->
     <p>An interactive map of 1,001 English Heritage blue plaques in London. JavaScript is required to view the map.</p>
     <!--/gen:noscript-intro-->

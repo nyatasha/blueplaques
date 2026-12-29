@@ -204,7 +204,7 @@ extension LUUITests {
         check("system location alert follows the tap on Near you", true, alert.label)
         screen("L2-1-system-alert-after-tap")
         answer(alert, "Don’t Allow")
-        try checkBrowseFallback(app, web, title: "Location is off for London Uncovered", retry: false, prefix: "L2-2")
+        try checkBrowseFallback(app, web, title: "Location is off for Once Lived Here: London", retry: false, prefix: "L2-2")
 
         // A second tap must not ask again; it explains and offers browsing.
         if let again = tapNearYou(web, wait: 5) {
@@ -213,7 +213,7 @@ extension LUUITests {
             check("second tap does not ask again", true, "no system alert within 5 s")
         }
         check("second tap shows the browse sheet again",
-              labelled(web.staticTexts, "==", "Location is off for London Uncovered").waitForExistence(timeout: 10))
+              labelled(web.staticTexts, "==", "Location is off for Once Lived Here: London").waitForExistence(timeout: 10))
         screen("L2-3-second-tap")
         sleep(2)
         check("L2 deny", failures == 0, "failures=\(failures)")
@@ -255,6 +255,44 @@ extension LUUITests {
 
     func frameText(_ r: CGRect) -> String { "(\(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))×\(Int(r.height)))" }
 
+    /// The header with a saved collection of LU_FINDS plaques, at the text size the runner has set.
+    func testL5Header() throws {
+        let tag = env["LU_CASE"] ?? "header", finds = env["LU_FINDS"] ?? "0"
+        let app = launch()
+        let web = waitBoot(app)
+        let win = app.windows.firstMatch.frame
+        let search = web.searchFields.firstMatch.exists ? web.searchFields.firstMatch : web.textFields.firstMatch
+        let find = labelled(web.buttons, "CONTAINS", "Find my next discovery")
+        let parts: [(String, XCUIElement)] = [
+            ("product name", labelled(web.staticTexts, "==", "Once Lived Here: London")),
+            ("counter", labelled(web.buttons, "CONTAINS", "Your discoveries")),
+            ("About", labelled(web.buttons, "==", "About Once Lived Here: London")),
+            ("search field", search),
+            ("Filters", labelled(web.buttons, "BEGINSWITH", "Filters")),
+            ("first category", labelled(web.descendants(matching: .any), "==", "All")),   // a pressed button is not a .button
+            ("Near you", nearYouButton(web)),
+            ("Find my next discovery", find)]
+        for (name, e) in parts {
+            check("\(name) on screen", e.exists && win.contains(e.frame), e.exists ? frameText(e.frame) : "missing")
+            if name != "product name" { check("\(name) can be tapped", e.exists && e.isHittable) }
+        }
+        for (i, a) in parts.enumerated() {
+            for b in parts[(i + 1)...] where a.1.exists && b.1.exists {
+                let cross = a.1.frame.intersection(b.1.frame)
+                check("\(a.0) clear of \(b.0)", cross.isNull || cross.width < 1 || cross.height < 1,
+                      "\(frameText(a.1.frame)) vs \(frameText(b.1.frame))")
+            }
+        }
+        print("LU_UI metric \(tag) name=\(frameText(parts[0].1.frame)) counter=\(frameText(parts[1].1.frame))")
+        screen("L5-\(tag)")
+        parts[1].1.tap()
+        // An empty collection has no total to show; it offers to bring one over instead.
+        let landed = finds == "0" ? labelled(web.buttons, "CONTAINS", "Bring a collection here")
+                                  : labelled(web.staticTexts, "==", finds)
+        check("the counter opens My London with \(finds) discoveries", landed.waitForExistence(timeout: 8))
+        XCTAssertEqual(failures, 0)
+    }
+
     func testL4Layout() throws {
         let e = try locExpect()
         let tag = env["LU_CASE"] ?? "layout"
@@ -282,9 +320,12 @@ extension LUUITests {
             check("Near you does not overlap Find my next discovery", !near.frame.intersects(find.frame),
                   "\(frameText(near.frame)) vs \(frameText(find.frame))")
         }
-        // Text size: the header title is plain text, so its box grows with the type.
-        let brand = labelled(web.staticTexts, "==", "London Uncovered")
+        // The product name wraps on a narrow phone; at large text sizes it must stay clear of the search field.
+        let brand = labelled(web.staticTexts, "==", "Once Lived Here: London")
         print("LU_UI metric \(tag) brand=\(brand.exists ? frameText(brand.frame) : "missing")")
+        let search = web.searchFields.firstMatch.exists ? web.searchFields.firstMatch : web.textFields.firstMatch
+        check("product name in the header, clear of the search field", brand.exists && brand.frame.maxY <= search.frame.minY,
+              brand.exists ? "\(frameText(brand.frame)) vs \(frameText(search.frame))" : "missing")
         screen("L4-\(tag)-1-map")
 
         // Keyboard: the search field and its first suggestion stay above it.

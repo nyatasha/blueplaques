@@ -1,4 +1,4 @@
-# London Uncovered
+# Once Lived Here: London
 
 A mobile-first London exploration game built on an interactive map of the
 English Heritage blue plaque scheme. Explore the map, find plaques near you,
@@ -546,5 +546,5 @@ Map data
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL;
 map images from OpenStreetMap.
 
-London Uncovered is an independent project and is not affiliated with or
+Once Lived Here: London is an independent project and is not affiliated with or
 endorsed by English Heritage.

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- London Uncovered app privacy manifest (decision-log #53; docs/ios-handoff.md Session 5).
+	<!-- Once Lived Here: London app privacy manifest (decision-log #53; docs/ios-handoff.md Session 5).
 	     No tracking and no tracking domains. No collected data: the app sends nothing off the
 	     device (analytics off, no tiles, no photos; location used on the device only).
 	     Required-reason API: UserDefaults, used by @capacitor/preferences 8.0.1 to keep the

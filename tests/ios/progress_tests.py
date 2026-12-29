@@ -342,10 +342,10 @@ def main():
     link = ref["export"]["productionLink"]
     token = ref["export"]["token"]
     malformed = [
-        {"input": "hello", "error": "That doesn't look like a London Uncovered backup link."},
+        {"input": "hello", "error": "That doesn't look like a Once Lived Here: London backup link."},
         {"input": link[:-2], "error": "This link looks incomplete or damaged. Copy the whole link again and paste it here."},
         {"input": "lu1-", "error": "This link looks incomplete or damaged. Copy the whole link again and paste it here."},
-        {"input": "https://nyatasha.github.io/blueplaques/", "error": "That doesn't look like a London Uncovered backup link."},
+        {"input": "https://nyatasha.github.io/blueplaques/", "error": "That doesn't look like a Once Lived Here: London backup link."},
         {"input": "lu1-zzzzzz.g0m", "error": "None of the discoveries in this link are on this map."},
     ]
     pexp = {"first": FIRST, "seed": SEED, "link": link, "malformed": malformed, "rapidTaps": RAPID_TAPS}

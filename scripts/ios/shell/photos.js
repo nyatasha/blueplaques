@@ -1,5 +1,5 @@
 /*
- * London Uncovered: iOS bundle only, and only while scripts/ios/photos/allowlist.json
+ * Once Lived Here: London: iOS bundle only, and only while scripts/ios/photos/allowlist.json
  * names at least one approved photo. build_www.py then copies this file to
  * js/photos.js with the credits filled in, and loads it before js/app.js. With an
  * empty allowlist it is not bundled and plaque cards carry no photo markup.

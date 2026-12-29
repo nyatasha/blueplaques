@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   London Uncovered — map surface, markers, clusters, floating map controls
+   Once Lived Here: London — map surface, markers, clusters, floating map controls
    ───────────────────────────────────────────────────────────────────────── */
 
 .leaflet-container { font-family: var(--font-sans); background: #E8EAE6; }
@@ -135,7 +135,8 @@
 
 #map-controls {
   position: fixed;
-  top: calc(var(--safe-t) + 62px);
+  /* Below the brand bar: 62px, or lower when larger text gives that bar a second row. */
+  top: calc(var(--safe-t) + max(62px, var(--sp-3) + var(--brandbar-h, 36px) + 14px));
   left: calc(var(--safe-l) + var(--sp-3));
   right: calc(var(--safe-r) + var(--sp-3));
   z-index: var(--z-mapui);

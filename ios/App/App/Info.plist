@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Uncovered</string>
+        <string>Once Lived Here</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,11 +23,11 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Shows the blue plaques nearest to you and confirms the ones you visit. Your location stays on your iPhone: London Uncovered does not send it anywhere.</string>
+	<string>Shows the blue plaques nearest to you and confirms the ones you visit. Your location stays on your iPhone. Once Lived Here: London does not send it anywhere.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Shows the blue plaques nearest to you and confirms the ones you visit. Your location stays on your iPhone: London Uncovered does not send it anywhere.</string>
+	<string>Shows the blue plaques nearest to you and confirms the ones you visit. Your location stays on your iPhone. Once Lived Here: London does not send it anywhere.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Saves your London Uncovered share picture to Photos when you choose Save Image. The app cannot see your other photos.</string>
+	<string>Saves your Once Lived Here: London share picture to Photos when you choose Save Image. The app cannot see your other photos.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

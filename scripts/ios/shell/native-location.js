@@ -1,5 +1,5 @@
 /*
- * London Uncovered: iOS bundle only. Copied to www/blueplaques/js/native-location.js
+ * Once Lived Here: London: iOS bundle only. Copied to www/blueplaques/js/native-location.js
  * by scripts/ios/build_www.py and loaded as a classic script before js/app.js.
  * The website never loads this file.
  *
@@ -50,7 +50,7 @@
       !(typeof C.isPluginAvailable === 'function' && C.isPluginAvailable('Geolocation'))) {
     window.LU_NATIVE_LOCATION_MISSING = 'Capacitor Geolocation plugin not available';
     note('missing');
-    console.warn('[London Uncovered] ' + window.LU_NATIVE_LOCATION_MISSING + '; using navigator.geolocation');
+    console.warn('[Once Lived Here: London] ' + window.LU_NATIVE_LOCATION_MISSING + '; using navigator.geolocation');
     return;
   }
 

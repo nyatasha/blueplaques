@@ -41,11 +41,11 @@ FIXTURE = json.load(open(os.path.join(HERE, "fixtures", "progress-v1.json")))
 FIRST = "41802"
 PROD = "https://nyatasha.github.io/blueplaques/"
 MALFORMED = [
-    ("hello", "That doesn't look like a London Uncovered backup link."),
+    ("hello", "That doesn't look like a Once Lived Here: London backup link."),
     (f"{PROD}#restore={FIXTURE['expected']['backupToken'][:-2]}",
      "This link looks incomplete or damaged. Copy the whole link again and paste it here."),
     ("lu1-", "This link looks incomplete or damaged. Copy the whole link again and paste it here."),
-    (PROD, "That doesn't look like a London Uncovered backup link."),
+    (PROD, "That doesn't look like a Once Lived Here: London backup link."),
     ("lu1-zzzzzz.g0m", "None of the discoveries in this link are on this map."),
 ]
 

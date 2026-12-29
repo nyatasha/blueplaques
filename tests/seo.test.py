@@ -756,8 +756,8 @@ check("the homepage links it", 'href="blue-plaques/"' in home)
 check("…including without JavaScript",
       'href="blue-plaques/"' in home.split("<noscript>")[1].split("</noscript>")[0])
 check("the homepage keeps its map title and H1",
-      "<title>London Uncovered — London Blue Plaques Map" in home
-      and "London Uncovered — London Blue Plaques Map</h1>" in home)
+      "<title>Once Lived Here: London — Blue Plaques Map &amp; History Quest</title>" in home
+      and "Once Lived Here: London — London Blue Plaques Map</h1>" in home)
 check("every category page links it",
       all(f'href="../../{gen.DIRECTORY_DIR}/"' in t for t in other_heads[1:-1]))
 check("plaque pages link it",

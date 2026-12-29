@@ -38,7 +38,7 @@ const kind = document.body.dataset.page || 'unknown';
  * shows the URL anyway.
  */
 function payload() {
-  const title = document.title.replace(/\s+—\s+London Uncovered$/, '');
+  const title = document.title.replace(/\s+—\s+Once Lived Here: London$/, '');
   const text = document.querySelector('meta[name="description"]')?.content || '';
   const url = document.querySelector('link[rel="canonical"]')?.href || location.href;
   return { title, text, url };

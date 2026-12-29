@@ -71,8 +71,8 @@ def main():
     f_meta = font(SANS, 23 * SS)
 
     x = 78 * SS
-    d.text((x, 196 * SS), "London", font=f_title, fill=INK)
-    d.text((x, 286 * SS), "Uncovered", font=f_title, fill=BLUE)
+    d.text((x, 196 * SS), "Once Lived Here:", font=f_title, fill=INK)
+    d.text((x, 286 * SS), "London", font=f_title, fill=BLUE)
     d.text((x, 402 * SS), "Discover the stories hiding around you.", font=f_tag, fill=INK_SOFT)
 
     # A small rule, then the factual line that carries the search keywords.
@@ -81,7 +81,7 @@ def main():
            font=f_meta, fill=INK_SOFT)
 
     plaque(d, x + 15 * SS, 118 * SS, 26 * SS)
-    d.text((x + 60 * SS, 100 * SS), "LONDON UNCOVERED", font=font(SANS, 20 * SS), fill=INK_SOFT)
+    d.text((x + 60 * SS, 100 * SS), "Once Lived Here: London", font=font(SANS, 20 * SS), fill=INK_SOFT)
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     img.resize((W, H), Image.LANCZOS).save(OUT, optimize=True)

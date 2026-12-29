@@ -1,5 +1,5 @@
 /**
- * London Uncovered — logic regression tests.
+ * Once Lived Here: London — logic regression tests.
  *
  * Runs in JavaScriptCore with the stubs in env.mjs:
  *     bash tests/run.sh          (or)  jsc --module-file=tests/logic.test.mjs

@@ -118,7 +118,7 @@ export function drawShareCard() {
 
   // Masthead
   disc(ctx, 92, 96, 26, BLUE, 'rgba(255,255,255,.9)', 5);
-  text(ctx, 'LONDON UNCOVERED', 132, 106,
+  text(ctx, 'Once Lived Here: London', 132, 106,
        { font: `600 26px ${SANS}`, fill: INK_SOFT, align: 'left' });
 
   // The number they came for

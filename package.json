@@ -2,7 +2,7 @@
   "name": "london-uncovered",
   "version": "0.1.0",
   "private": true,
-  "description": "London Uncovered: the website plus its Capacitor iOS wrapper. The website itself needs no build step.",
+  "description": "Once Lived Here: London, the website plus its Capacitor iOS wrapper. The website itself needs no build step.",
   "engines": {
     "node": ">=24"
   },

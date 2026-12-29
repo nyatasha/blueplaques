@@ -48,7 +48,9 @@ layout  New devices "iPhone SE (3rd generation)" (small, 375×667 pt) and
         uncovered, Near you tappable and clear of Find my next discovery, the
         search field and first suggestion above the keyboard, the backup paste
         field and "Add from link" above the keyboard, walk Previous / Next /
-        Plaque details tappable above the tab bar.
+        Plaque details tappable above the tab bar. Then the header with 0, 42
+        and 1,001 plaques saved: nothing overlaps, every control can be tapped,
+        and the product name grows with the text size.
 
 Exit: 0 PASS · 1 FAIL · 2 BLOCKED (tooling missing).
 """
@@ -72,6 +74,7 @@ import device_tests as dt  # noqa: E402  (shared simulator helpers)
 ROOT = dt.ROOT
 BUNDLE_ID = dt.BUNDLE_ID
 FIXTURE_ID = "41802"                      # Freddie Mercury, Feltham: next plaque is 5.2 km away
+FINDS = (0, 42, 1001)                     # no progress, ordinary progress, everything found
 SEARCH = {"query": "oscar wilde", "id": "287"}
 WALK = "chelsea-riverside"
 PROBE_DELAY_S = 45
@@ -432,6 +435,36 @@ def nofix_case(rep, udid, out, expect, case):
 
 # ── layout ──────────────────────────────────────────────────────────────────
 
+def seed_finds(udid, ids):
+    """Put a saved collection in the app's own store (UserDefaults), as the app would have written it."""
+    run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID])
+    home = run(["xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data"]).stdout.strip()
+    record = {"format": "lu-durable-1", "rev": int(time.time()), "savedAt": "2026-06-01T10:00:00.000Z", "save": {
+        "version": 1, "unlockedAchievements": {}, "completedQuests": {}, "settings": {"seenIntro": True},
+        "collected": {i: {"collectedAt": "2026-06-01T10:00:00.000Z", "verified": False, "seq": n + 1}
+                      for n, i in enumerate(ids)}}}
+    return run(["xcrun", "simctl", "spawn", udid, "defaults", "write", f"{home}/Library/Preferences/{BUNDLE_ID}",
+                "CapacitorStorage.londonUncovered:v0", "-string", json.dumps(record)]).returncode == 0
+
+
+def header_states(rep, out, udid, tag, group):
+    """testL5Header with no, some and all plaques found. Returns the product name's line height for each."""
+    with open(os.path.join(ROOT, "www/blueplaques/data/plaques.geojson"), encoding="utf-8") as f:
+        ids = [str(x["properties"]["id"]) for x in json.load(f)["features"]]
+    lines = {}
+    for finds in FINDS:
+        rep.check(group, f"saved collection of {finds} in place", seed_finds(udid, ids[:finds]))
+        case = f"{tag}-{finds}"
+        _, ui, _ = dt.run_uitest("testL5Header", udid, out, {"LU_CASE": case, "LU_FINDS": f"{finds:,}"}, rep, group)
+        keep_run(out, "testL5Header", f"L5-{case}")
+        m = re.search(r"name=\(\d+,\d+ (\d+)×(\d+)\)", "\n".join(ui))
+        if m:                                 # the name is about 9 times as wide as tall on one line, under 5 on two
+            w, h = int(m.group(1)), int(m.group(2))
+            lines[finds] = h / (1 if w > 5 * h else 2)
+    seed_finds(udid, [])                      # the next text size starts from an empty collection again
+    return lines
+
+
 def layout_device(rep, out, expect, name, devtype, runtime, sizes, keep):
     label = "small" if "SE" in name else "large"
     dev = f"LU-layout-{label}-{datetime.datetime.now():%H%M%S}"
@@ -445,7 +478,7 @@ def layout_device(rep, out, expect, name, devtype, runtime, sizes, keep):
             if run(["xcrun", "simctl", "install", udid, dt.APP_PATH]).returncode == 0:
                 break
             time.sleep(8)
-        widths = {}
+        widths, names = {}, {}
         for size in sizes:
             group = f"layout-{label}-{size}"
             rep.say(f"\n── {group}: {name} ({udid}), Dynamic Type {size} ──")
@@ -460,15 +493,20 @@ def layout_device(rep, out, expect, name, devtype, runtime, sizes, keep):
             rep.say(f"  page text size: {text[-1] if text else 'not logged'}")
             keep_run(out, "testL4Layout", f"L4-{label}-{size}")
             log = os.path.join(out, f"L4-{label}-{size}.xcodebuild.log")
-            m = re.search(r"LU_UI metric \S+ brand=\(\d+,\d+ (\d+)×(\d+)\)", open(log).read() if os.path.exists(log) else "")
-            widths[size] = int(m.group(2)) if m else None     # height: the title may truncate on a small screen
+            m = re.search(r"LU_UI metric \S+ near-you=\S+ \S+ find-next=\(\d+,\d+ (\d+)×(\d+)\)", open(log).read() if os.path.exists(log) else "")
+            widths[size] = int(m.group(1)) if m else None     # not the header title: its growth is capped (css/app.css)
+            names[size] = header_states(rep, out, udid, f"{label}-{size}", group)
         if len(sizes) > 1:
             base_w, big = widths.get(sizes[0]), sizes[-1]
             big_w = widths.get(big)
             rep.check(f"layout-{label}", f"text grows with Dynamic Type ({sizes[0]} → {big})",
                       bool(base_w and big_w and big_w >= base_w * 1.2),
-                      f"header title text height {base_w} pt → {big_w} pt"
+                      f'"Find my next discovery" width {base_w} pt → {big_w} pt'
                       + (f" (×{big_w / base_w:.2f})" if base_w and big_w else ""))
+            for finds in FINDS:
+                small, large = names[sizes[0]].get(finds), names[big].get(finds)
+                rep.check(f"layout-{label}", f"product name grows with Dynamic Type, {finds} finds ({sizes[0]} → {big})",
+                          bool(small and large and large >= small * 1.35), f"line height {small} pt → {large} pt")
     finally:
         if keep:
             rep.say(f"  kept device {udid}")

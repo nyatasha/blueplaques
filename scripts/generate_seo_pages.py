@@ -84,7 +84,7 @@ WALKS_DATA = os.path.join(ROOT, "data", "walks.json")
 # below is the gate that keeps it that way (decision-log #42).
 SITE_ORIGIN = "https://nyatasha.github.io"
 SITE_PATH = "/blueplaques"
-SITE_NAME = "London Uncovered"
+SITE_NAME = "Once Lived Here: London"
 PAGES_DIR = "plaques"          # relative to the site root
 CATS_DIR = "categories"        # relative to the site root
 WALKS_DIR = "walks"            # relative to the site root

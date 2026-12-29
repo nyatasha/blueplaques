@@ -158,7 +158,7 @@ function loadScript(allowLocal) {
   script.dataset.goatcounter = ENDPOINT;
   script.addEventListener('load', () => { ready = true; flush(); });
   script.addEventListener('error', () => {
-    console.info('[London Uncovered] Analytics blocked or unavailable — the app is unaffected.');
+    console.info('[Once Lived Here: London] Analytics blocked or unavailable — the app is unaffected.');
   });
   document.head.appendChild(script);
 }

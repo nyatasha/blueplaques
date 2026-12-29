@@ -83,7 +83,7 @@ show where you are on the map and to mark a find as verified when you are within
 does not save your position and does not send it to us or to anyone else. Your saved find records only that it was
 verified, and the date.</p>
 <p>If you say no, search, walks and lists all still work. You can change your answer in Settings &rsaquo; Privacy
-&amp; Security &rsaquo; Location Services &rsaquo; Uncovered. Your iPhone itself works out where you are; Apple explains
+&amp; Security &rsaquo; Location Services &rsaquo; Once Lived Here. Your iPhone itself works out where you are; Apple explains
 how in {apple_location}.</p>
 
 <h2>What is saved on your iPhone</h2>
@@ -130,13 +130,13 @@ LINKS = {
 
 def policy_intro(cfg):
     return (f"<p>Last updated {html.escape(cfg['updated'])}.</p>\n"
-            f"<p>London Uncovered is made by {who(cfg)} (&ldquo;we&rdquo; and &ldquo;us&rdquo; below).</p>")
+            f"<p>Once Lived Here: London is made by {who(cfg)} (&ldquo;we&rdquo; and &ldquo;us&rdquo; below).</p>")
 
 
 SUPPORT = """
 <h2>Common questions</h2>
 <h3>Near you does not show my position</h3>
-<p>Open Settings &rsaquo; Privacy &amp; Security &rsaquo; Location Services &rsaquo; Uncovered and choose
+<p>Open Settings &rsaquo; Privacy &amp; Security &rsaquo; Location Services &rsaquo; Once Lived Here and choose
 &ldquo;While Using the App&rdquo;. Turn on Precise Location if you want finds to be verified. The map covers Greater
 London only.</p>
 <h3>Why does a plaque offer only &ldquo;Mark as seen&rdquo;?</h3>
@@ -153,7 +153,7 @@ collection.</p>
 <p>Plaque details come from a December 2025 copy of {openplaques}, so newer plaques may be missing. You can correct the
 record there, and tell us so that we can fix the app.</p>
 <h3>Is this an English Heritage app?</h3>
-<p>No. London Uncovered is an independent project and is not affiliated with or endorsed by English Heritage. For
+<p>No. Once Lived Here: London is an independent project and is not affiliated with or endorsed by English Heritage. For
 questions about the plaque scheme itself, please contact English Heritage.</p>
 """.replace("{openplaques}", out("https://openplaques.org", "OpenPlaques"))
 
@@ -180,7 +180,7 @@ def app_page(title, body):
     return f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{title} — London Uncovered</title>
+<title>{title} — Once Lived Here: London</title>
 <script src="js/text-size.js"></script>
 <style>body{{font:1rem/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 32px;color:#14202B;overflow-wrap:anywhere}}
 h1{{font-size:1.6rem}}h2{{font-size:1.15rem;margin-top:28px}}h3{{font-size:1rem;margin:20px 0 4px}}h3+p{{margin-top:0}}

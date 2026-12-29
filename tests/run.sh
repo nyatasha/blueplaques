@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# London Uncovered — full test run.
+# Once Lived Here: London — full test run.
 #
 #   bash tests/run.sh
 #   BASE_PATH=/blueplaques/ bash tests/run.sh   # smoke under the GitHub Pages base path
@@ -70,6 +70,14 @@ python3 tests/info_pages.test.py || status=1
 echo
 echo "── ios photo gate (no unapproved photo can enter the app) ───"
 python3 tests/ios/photo_gate.test.py || status=1
+
+echo
+echo "── public name and preserved identifiers ────────────────────"
+python3 tests/branding.test.py || status=1
+
+echo
+echo "── header at every text size ────────────────────────────────"
+python3 tests/header.test.py || status=1
 
 echo
 echo "── analytics suite ──────────────────────────────────────────"

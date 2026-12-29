@@ -119,7 +119,7 @@ function overview(p) {
     <p class="backup-note" style="text-align:center">
       ${globalThis.LU_ENV?.packaged
         ? 'Saved on this device. A backup link moves your collection to another device or browser.'
-        : `Saved in this browser only. Adding London Uncovered to your Home Screen —
+        : `Saved in this browser only. Adding Once Lived Here: London to your Home Screen —
       or taking a backup link — keeps your collection safe.`}
     </p>`;
 }
