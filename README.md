@@ -92,7 +92,7 @@ Three scripts run in order. Each one reads and rewrites
 `data/plaques.geojson`, so run them in sequence:
 
 ```bash
-python3 scripts/fetch_plaques.py         # OpenPlaques CSV → GeoJSON
+python3 scripts/fetch_plaques.py         # OpenPlaques CSV → GeoJSON, with corrections.py
 python3 scripts/add_fame.py              # + Wikipedia pageviews → fame 0–3
 python3 scripts/classify_categories.py   # + category + category_label
 ```

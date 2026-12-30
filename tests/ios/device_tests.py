@@ -109,11 +109,6 @@ class Report:
 
 # ── expected values, from the data bundled in the app ───────────────────────
 
-def dates(inscription):
-    m = re.search(r"\b(1[0-9]{3})\s*[–—-]\s*(1[0-9]{3}|20[0-2][0-9])\b", inscription or "")
-    return f"{m.group(1)}–{m.group(2)}" if m else ""     # same rule as js/data.js extractDates
-
-
 def expectations():
     data = os.path.join(ROOT, "www", "blueplaques", "data")
     feats = json.load(open(os.path.join(data, "plaques.geojson"), encoding="utf-8"))["features"]
@@ -122,7 +117,7 @@ def expectations():
     walk = next(w for w in walks if w["slug"] == WALK)
     ids = [str(s["id"]) for s in walk["stops"]]
     plaque = lambda i: {"id": i, "title": by[i]["title"], "address": by[i]["address"],
-                        "dates": dates(by[i].get("inscription"))}
+                        "dates": by[i]["life_dates"]}
     return {
         "walkCount": len(walks),
         "walk": {"slug": WALK, "name": walk["name"], "stopCount": len(ids), "stops": [plaque(i) for i in ids[:3]]},

@@ -35,6 +35,8 @@ import os
 import sys
 import urllib.request
 
+import corrections
+
 CSV_URL = "https://openplaques.s3.eu-west-2.amazonaws.com/open-plaques-london-2025-12-14.csv"
 CSV_DATE = "2025-12-14"          # the datapull this build is made from
 
@@ -226,7 +228,8 @@ def build(raw: str):
             "id": plaque_id,
             "title": clean_title(row.get("title", "").strip(), lead_name),
             "inscription": row.get("inscription", "").strip(),
-            "address": row.get("address", "").strip(),
+            "address": corrections.address(row),
+            "life_dates": corrections.life_dates(row),
             "area": row.get("area", "").strip(),
             "year": extract_year(row.get("erected", "")),
             "photo": row.get("main_photo", "").strip(),

@@ -53,7 +53,7 @@ def installed(udid):
     """What iOS itself reports for the app, and where its containers are."""
     listed = sim("listapps", udid).stdout
     entries = re.findall(r'^    "?([\w.-]+)"? =     \{(.*?)^    \};', listed, re.S | re.M)
-    mine = [b for b, body in entries if b == BUNDLE_ID or "londonuncovered" in b.lower() or 'CFBundleExecutable = App;' in body]
+    mine = [b for b, body in entries if b == BUNDLE_ID or BUNDLE_ID.rsplit(".", 1)[1] in b.lower() or 'CFBundleExecutable = App;' in body]
     app = sim("get_app_container", udid, BUNDLE_ID, "app").stdout.strip()
     data = sim("get_app_container", udid, BUNDLE_ID, "data").stdout.strip()
     info = plistlib.load(open(os.path.join(app, "Info.plist"), "rb")) if app else {}

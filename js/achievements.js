@@ -5,6 +5,11 @@
  * `saved.unlockedAchievements` only stores the date an achievement was first
  * seen unlocked, for display — so if collection state and stored state ever
  * disagree, collection state wins (PRD §75).
+ *
+ * The one exception is the Collections group. Themes are rules over plaque
+ * data, so correcting a date can move a plaque out of a theme. A correction of
+ * ours must not take back something the player has already earned, so there a
+ * stored date also counts.
  */
 
 import { CULTURE_CATEGORIES } from './config.js';
@@ -40,7 +45,8 @@ export function evaluate() {
   const p = progress();
   return ACHIEVEMENTS.map(a => {
     const value = Math.min(a.value(p), a.goal);
-    const unlocked = value >= a.goal;
+    const unlocked = value >= a.goal ||
+      (a.group === 'Collections' && !!state.saved.unlockedAchievements[a.id]);
     return {
       ...a,
       value,

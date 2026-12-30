@@ -235,13 +235,6 @@ def slugify(title, plaque_id):
     return f"{base}-{ident}" if base else f"plaque-{ident}"
 
 
-def extract_dates(inscription):
-    """Life dates sit right after the name in almost every inscription."""
-    m = re.search(r"\b(1[0-9]{3})\s*[–—-]\s*(1[0-9]{3}|20[0-2][0-9])\b",
-                  inscription or "")
-    return f"{m.group(1)}–{m.group(2)}" if m else ""
-
-
 def locality(address):
     """"165 Railton Road, Brixton, Lambeth, SE24" → "Brixton"."""
     for part in [p.strip() for p in (address or "").split(",")[1:]]:
@@ -316,6 +309,7 @@ def load_plaques(path=DATA):
             "title": title,
             "inscription": (props.get("inscription") or "").strip(),
             "address": (props.get("address") or "").strip(),
+            "dates": props.get("life_dates") or "",   # scripts/corrections.py
             "year": str(props.get("year") or "").strip(),
             "wikipedia": (props.get("wikipedia") or "").strip(),
             "roles": (props.get("lead_roles") or "").strip(),
@@ -330,7 +324,6 @@ def load_plaques(path=DATA):
 
     for p in plaques:
         p["slug"] = slugify(p["title"], p["id"])
-        p["dates"] = extract_dates(p["inscription"])
         p["locality"] = locality(p["address"])
         p["category_url"] = CATEGORY_URL[p["category"]]
     return plaques

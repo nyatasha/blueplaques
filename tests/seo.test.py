@@ -213,9 +213,6 @@ check("check_urls passes a clean page through",
       gen.check_urls("t.html", f'<a href="{gen.site_url(gen.PAGES_DIR, "x")}">') is not None)
 
 group("derived fields")
-eq("life dates come out of the inscription",
-   gen.extract_dates("Ada Lovelace 1815–1852 mathematician lived here"), "1815–1852")
-eq("no dates when the inscription has none", gen.extract_dates("lived here"), "")
 eq("locality skips the street and the postcode",
    gen.locality("165 Railton Road, Brixton, Lambeth, SE24"), "Brixton")
 eq("'London' alone is not a locality", gen.locality("1 High Street, London"), "")
@@ -226,6 +223,10 @@ group("generated site")
 plaques = gen.load_plaques()
 walks = gen.load_walks(plaques)
 check("the dataset loaded", len(plaques) > 900, f"{len(plaques)} plaques")
+_dates = {p["id"]: p["dates"] for p in plaques}
+eq("life dates come from the catalogue", _dates["599"], "1815–1852")
+eq("no dates when the plaque gives only years of residence", _dates["392"], "")
+eq("a shared plaque gives the titled person's dates", _dates["505"], "1837–1909")
 eq("every plaque has a unique slug", len({p["slug"] for p in plaques}), len(plaques))
 eq("every plaque has a unique id", len({p["id"] for p in plaques}), len(plaques))
 

@@ -60,6 +60,10 @@ python3 scripts/validate_walks.py || status=1
 python3 scripts/validate_walks.py --self-test || status=1
 
 echo
+echo "── life dates and catalogue corrections ─────────────────────"
+python3 tests/life_dates.test.py || status=1
+
+echo
 echo "── seo suite ────────────────────────────────────────────────"
 python3 tests/seo.test.py || status=1
 

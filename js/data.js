@@ -43,16 +43,14 @@ function toPlaque(feature) {
     lat, lng,
     /** Path to this plaque's static page, or '' when the map is unavailable. */
     url: '',
-    /** Life dates parsed out of the inscription, e.g. "1882–1941". */
-    dates: extractDates(p.inscription || ''),
+    /**
+     * The titled person's own dates, e.g. "1882–1941", or ''. Worked out by
+     * scripts/corrections.py. Never read them off the inscription here: it may
+     * give someone else's dates, or the years they lived in the house.
+     */
+    dates: p.life_dates || '',
     search: '',   // filled below
   };
-}
-
-/** Inscriptions almost always carry the subject's dates right after the name. */
-function extractDates(inscription) {
-  const m = inscription.match(/\b(1[0-9]{3})\s*[–—-]\s*(1[0-9]{3}|20[0-2][0-9])\b/);
-  return m ? `${m[1]}–${m[2]}` : '';
 }
 
 /** "165 Railton Road, Brixton, Lambeth, SE24" → ["Brixton", "Lambeth"] */

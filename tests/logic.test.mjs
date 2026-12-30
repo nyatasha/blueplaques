@@ -281,6 +281,31 @@ eq('Set Completist still locked at four',
 state.saved.collected = {};
 store.invalidate();
 
+// Correcting a date can move a plaque out of a theme. An achievement already
+// earned stays earned; every other group still follows the collection.
+{
+  const kept = state.saved.unlockedAchievements;
+  state.saved.unlockedAchievements = {};
+  const unlocked = id => evaluateAchievements().find(a => a.id === id).unlocked;
+  eq('Broad Tastes is locked with nothing found or earned', unlocked('theme_explorer'), false);
+  state.saved.unlockedAchievements = { theme_explorer: '2026-12-01T10:00:00.000Z', bookworm: '2026-12-01T10:00:00.000Z' };
+  eq('an earned Collections achievement survives a catalogue correction', unlocked('theme_explorer'), true);
+  eq('its date is kept', evaluateAchievements().find(a => a.id === 'theme_explorer').unlockedAt, '2026-12-01T10:00:00.000Z');
+  eq('other achievements still follow the collection', unlocked('bookworm'), false);
+  state.saved.unlockedAchievements = kept;
+}
+
+/* ── Life dates (scripts/corrections.py) ────────────────────────────────── */
+group('life dates');
+const datesOf = id => dataset.byId.get(id).dates;
+eq('Swinburne has his own dates, not Rossetti\'s', datesOf('505'), '1837–1909');
+eq('years at an address are not life dates', datesOf('392'), '');
+eq('circa is kept', datesOf('43'), 'c.1775–c.1830');
+eq('an ordinary plaque is unchanged', datesOf('595'), '1942–1970');
+const inTheme = (theme, id) => themes.find(t => t.id === theme).ids.has(id);
+eq('years at an address do not make Shaw a Victorian Giant', inTheme('victorians', '392'), false);
+eq('a theme reads circa dates', inTheme('georgians', '43'), true);
+
 /* ── Curated walks ──────────────────────────────────────────────────────── */
 group('walks');
 store.setDataset(dataset);

@@ -17,9 +17,9 @@
  * named person is not ours to assert.
  */
 
-/** Life dates as recorded on the plaque, e.g. "1882–1941". */
+/** Life dates as numbers, from "1882–1941" or "c.1775–c.1830". */
 function lifespan(plaque) {
-  const m = plaque.dates?.match(/^(\d{4})–(\d{4})$/);
+  const m = plaque.dates?.match(/^(?:c\.)?(\d{4})–(?:c\.)?(\d{4})$/);
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 
