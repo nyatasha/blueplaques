@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Life dates and reviewed catalogue corrections (scripts/corrections.py).
+Life dates, reviewed catalogue corrections (scripts/corrections.py) and the
+hand-written discovery notes (data/iconic-notes.json).
 
     python3 tests/life_dates.test.py
 
@@ -83,6 +84,43 @@ print("\nLee Miller and Roland Penrose")
 eq("house number", P["1758"]["address"], "21 Downshire Hill")
 eq("the inscription is untouched", P["1758"]["inscription"],
    "Lee Miller 1907-1977 photographer and Sir Roland Penrose 1900-1984 surrealist lived here")
+
+print("\ninscriptions, as read from photographs of the plaques")
+READ = {
+    "7405": ("John Rae 1813-1893 Arctic explorer lived and died here", "1813–1893"),
+    "9561": ("Frank Matcham 1854-1920 theatre architect lived here 1895-1904", "1854–1920"),
+    "58699": ("Princess Sophia Duleep Singh 1876-1948 suffragette lived here", "1876–1948"),
+    "106": ("Edward Gibbon 1737-1794 historian lived in a house on this site 1773-1783", "1737–1794"),
+    "10090": ("Kathleen ('Kitty') Godfree née McKane 1896-1992 Lawn Tennis Champion lived here 1936-1992", "1896–1992"),
+    "260": ("Philip 4th Earl of Chesterfield (1694-1773) statesman and author lived here", "1694–1773"),
+    "12945": ("Dame Ida Mann 1893 - 1983 ophthalmologist lived here 1902 - 1934", "1893–1983"),
+}
+eq("only the reviewed inscriptions are corrected", sorted(c.INSCRIPTION_CORRECTIONS), sorted(READ))
+for pid, (text, life) in READ.items():
+    dump, _fixed, source = c.INSCRIPTION_CORRECTIONS[pid]
+    eq(f"{P[pid]['title']}", (P[pid]["inscription"], P[pid]["life_dates"], source.startswith(c.EH)), (text, life, True))
+    eq("  the dump text is corrected", c.inscription({"id": pid, "inscription": dump}), text)
+    eq("  other text is left alone", c.inscription({"id": pid, "inscription": dump + "."}), dump + ".")
+eq("a mistake on the plaque itself stays: Lillie Langtry", "1852" in P["422"]["inscription"], True)
+eq("a mistake on the plaque itself stays: John Tweed", "1863" in P["494"]["inscription"], True)
+
+print("\ndiscovery notes")
+with open(os.path.join(ROOT, "data", "iconic-notes.json"), encoding="utf-8") as f:
+    N = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+eq("every note belongs to a plaque in the catalogue", [k for k in N if k not in P], [])
+eq("every note fits the card", [k for k, v in N.items() if not 40 <= len(v) <= 170], [])
+for pid, says, never in [
+        ("431", "began Frankenstein at eighteen and saw it published at twenty", r"fifty"),
+        ("287", "By the end of May he was in prison", r"years of leaving|arrested (here|at home)"),
+        ("381", "helped break Enigma", r"The man who broke|never lived to see"),
+        ("595", "about two hundred and forty-five years earlier", r"two hundred years|only pair"),
+        ("337", "thirty-six years", r"only London address"),
+        ("41802", "when he was eighteen", r"grew up"),
+        ("559", "working on the results of the Beagle voyage", r"writing up|dared"),
+        ("55764", "The Muppet Show was made in Britain", r"The Muppets were made")]:
+    eq(P[pid]["title"], (says in N[pid], bool(re.search(never, N[pid]))), (True, False))
+with open(os.path.join(ROOT, "js", "celebrate.js"), encoding="utf-8") as f:
+    eq("a returning visitor gets the corrected notes, not a cached copy", "force-cache" in f.read(), False)
 
 print("\nevery surface reads the one field")
 plaques = {p["id"]: p for p in gen.load_plaques(os.path.join(ROOT, "data", "plaques.geojson"))}

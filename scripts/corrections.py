@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Whose dates are these? And which source addresses are wrong?
+Whose dates are these? And which source addresses and transcriptions are wrong?
 
 `life_dates` is worked out here once, stored on every feature in
 data/plaques.geojson, and read from there by the website, the iPhone app and
@@ -18,7 +18,9 @@ death years of the lead subject, the person the entry is titled after, so:
   3. Otherwise there are no dates. A blank is better than somebody else's life.
 
 Every hand-set value below cites the English Heritage record it follows.
-Inscriptions are transcriptions and are never changed here.
+
+An inscription is a transcription. It is corrected only where a photograph of
+the plaque shows the dump mistyped it. A mistake on the plaque itself stays.
 
 Usage:
     python3 scripts/corrections.py --csv dump.csv            # update the GeoJSON
@@ -43,15 +45,37 @@ ADDRESS_CORRECTIONS = {
     "1758": ("21 Downshire Hill", EH + "lee-miller/"),
 }
 
+# id → (dump text, what the plaque says, source). Each plaque was read from a
+# photograph and agrees with the record cited. Wording and years follow the
+# plaque; capitals and line breaks follow the dump's usual style. Applied only
+# to the exact text reviewed, so a later fix in OpenPlaques is not overwritten.
+INSCRIPTION_CORRECTIONS = {
+    "7405": ("John Rae 1812-1893 Arctic explorer lived and died here",
+             "John Rae 1813-1893 Arctic explorer lived and died here",
+             EH + "john-rae/"),
+    "9561": ("Frank Matcham 1834-1920 theatre architect lived here 1895-1904",
+             "Frank Matcham 1854-1920 theatre architect lived here 1895-1904",
+             EH + "frank-matcham/"),
+    "58699": ("Princess Sophia Duleep Singh (1876-1940) suffragette lived here",
+              "Princess Sophia Duleep Singh 1876-1948 suffragette lived here",
+              EH + "sophia-duleep-singh/"),
+    "106": ("Edward Gibbon 1737-1792 historian lived in a house on this site 1773-1783",
+            "Edward Gibbon 1737-1794 historian lived in a house on this site 1773-1783",
+            EH + "edward-gibbon/"),
+    "10090": ("Kathleen ('Kitty') Godfree née McKane 1898-1992 Lawn Tennis Champion lived here 1936-1992",
+              "Kathleen ('Kitty') Godfree née McKane 1896-1992 Lawn Tennis Champion lived here 1936-1992",
+              EH + "kathleen-godfree/"),
+    # The stone does not carry the family name.
+    "260": ("Philip Stanhope 4th Earl of Chesterfield (1694-1774) statesman and author lived here",
+            "Philip 4th Earl of Chesterfield (1694-1773) statesman and author lived here",
+            EH + "philip-stanhope/"),
+    "12945": ("Dame Ida Mann opthalmologist lived here 1902 - 1934",
+              "Dame Ida Mann 1893 - 1983 ophthalmologist lived here 1902 - 1934",
+              EH + "ida-mann/"),
+}
+
 # id → (dates, source, why the general rule cannot reach them).
 LIFE_DATE_CORRECTIONS = {
-    "7405":  ("1813–1893", EH + "john-rae/", "dump inscription mistyped, 1812"),
-    "9561":  ("1854–1920", EH + "frank-matcham/", "dump inscription mistyped, 1834"),
-    "58699": ("1876–1948", EH + "sophia-duleep-singh/", "dump inscription mistyped, 1940"),
-    "106":   ("1737–1794", EH + "edward-gibbon/", "dump inscription mistyped, 1792"),
-    "10090": ("1896–1992", EH + "kathleen-godfree/", "dump inscription mistyped, 1898"),
-    "260":   ("1694–1773", EH + "philip-stanhope/", "dump inscription mistyped, 1774"),
-    "12945": ("1893–1983", EH + "ida-mann/", "life dates missing from the dump inscription"),
     "422":   ("1853–1929", EH + "lillie-langtry/", "error on the plaque itself, 1852"),
     "494":   ("1869–1933", EH + "john-tweed/", "error on the plaque itself, 1863"),
 }
@@ -64,10 +88,10 @@ YEAR_RE = re.compile(r"(?<!\d)" + CIRCA + r"(1\d{3}|20[0-2]\d)(?!\d)")
 CLOSE = 10      # years two records of one birth or death may differ by
 
 
-def ranges(inscription):
+def ranges(text):
     """[(birth, birth_is_circa, death, death_is_circa)] as the plaque gives them."""
     out = []
-    for circa1, first, circa2, last in RANGE_RE.findall(inscription):
+    for circa1, first, circa2, last in RANGE_RE.findall(text):
         out.append((first, bool(circa1), first[:2] + last if len(last) == 2 else last,
                     bool(circa2)))
     return out
@@ -86,13 +110,13 @@ def life_dates(row):
     if not (re.fullmatch(r"\d{4}", birth) and re.fullmatch(r"\d{4}", death)) or birth == death:
         return ""                    # unknown, or a single event such as a strike
 
-    inscription = row.get("inscription") or ""
-    given = ranges(inscription)
+    text = inscription(row)
+    given = ranges(text)
     for r in given:
         if (r[0], r[2]) == (birth, death):
             return show(*r)
 
-    circa = {year: bool(c) for c, year in YEAR_RE.findall(inscription)}
+    circa = {year: bool(c) for c, year in YEAR_RE.findall(text)}
     if birth in circa and death in circa:                   # "B:1795, D:1821"
         return show(birth, circa[birth], death, circa[death])
 
@@ -105,6 +129,12 @@ def life_dates(row):
 def address(row):
     fixed = ADDRESS_CORRECTIONS.get(row["id"].strip())
     return fixed[0] if fixed else row.get("address", "").strip()
+
+
+def inscription(row):
+    text = (row.get("inscription") or "").strip()
+    fixed = INSCRIPTION_CORRECTIONS.get(row["id"].strip())
+    return fixed[1] if fixed and text == fixed[0] else text
 
 
 def main(argv=None):
@@ -122,9 +152,9 @@ def main(argv=None):
     for feature in data["features"]:
         p = feature["properties"]
         row = rows.get(p["id"])
-        if row is None or row["inscription"].strip() != p["inscription"]:
+        if row is None or p["inscription"] not in (row["inscription"].strip(), inscription(row)):
             sys.exit(f"plaque {p['id']}: not the dump this catalogue was built from")
-        new = {"address": address(row), "life_dates": life_dates(row)}
+        new = {"inscription": inscription(row), "address": address(row), "life_dates": life_dates(row)}
         changed += any(p.get(k) != v for k, v in new.items())
         p.update(new)
 

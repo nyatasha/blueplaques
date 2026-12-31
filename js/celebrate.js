@@ -21,7 +21,7 @@ let notes = {};
 /** Loaded once, lazily; a failure just means everyone gets a derived line. */
 export async function loadIconicNotes(url = 'data/iconic-notes.json') {
   try {
-    const res = await fetch(url, { cache: 'force-cache' });
+    const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) return;
     const data = await res.json();
     notes = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('_')));

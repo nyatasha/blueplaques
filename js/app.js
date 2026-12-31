@@ -1339,8 +1339,8 @@ async function boot() {
     new URLSearchParams(location.search).get(VERIFY_ANYWHERE_PARAM) === VERIFY_ANYWHERE_VALUE;
 
   // Both best-effort: a failure costs the walks or the curated lines, nothing else.
-  await loadWalks(state.byId);
-  loadIconicNotes();
+  // Waited for, so a plaque opened from a link shows its curated line at once.
+  await Promise.all([loadWalks(state.byId), loadIconicNotes()]);
   mapView.initMap(selectPlaque);
   mapView.buildMarkers();
   wire();

@@ -227,7 +227,7 @@ def build(raw: str):
         properties = {
             "id": plaque_id,
             "title": clean_title(row.get("title", "").strip(), lead_name),
-            "inscription": row.get("inscription", "").strip(),
+            "inscription": corrections.inscription(row),
             "address": corrections.address(row),
             "life_dates": corrections.life_dates(row),
             "area": row.get("area", "").strip(),
