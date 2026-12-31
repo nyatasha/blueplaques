@@ -15,7 +15,7 @@ import { distanceMetres, formatDistance, walkingMinutes, directionsUrl } from '.
 import { esc, qs, on, delegate, fmtDate, fmtNumber } from './ui.js';
 import { icon, CATEGORY_ICON } from './icons.js';
 import { trackEvent } from './analytics.js';
-import { noteFor } from './celebrate.js';
+import { curatedNote, noteFor } from './celebrate.js';
 import { walksWithPlaque, walkProgress, formatWalkDistance, walkBySlug } from './walks.js';
 
 let sheet, actions = {}, currentId = null;
@@ -106,6 +106,20 @@ function actionsBlock(plaque, distance) {
         ${icon('locate')} Use my location to verify finds
       </button>
     </p>`;
+}
+
+/**
+ * The line kept with a found plaque. An Iconic one always has a line, in gold
+ * with a star. Any other plaque has one only where a note has been written, and
+ * without the gold: the note says nothing about its tier or its XP.
+ */
+function noteBlock(plaque) {
+  if (!isCollected(plaque.id)) return '';
+  if (plaque.fame >= 3) {
+    return `<p class="pq-iconic-note">${icon('star')} <span>${esc(noteFor(plaque))}</span></p>`;
+  }
+  const note = curatedNote(plaque);
+  return note ? `<p class="pq-note">${icon('info')} <span>${esc(note)}</span></p>` : '';
 }
 
 function collectionBlock(plaque) {
@@ -231,8 +245,7 @@ export function renderPlaqueSheet(id = currentId) {
         ${collectionEntry(plaque.id)?.verified ? `<span class="badge badge-verified">${icon('shield')} Verified</span>` : ''}
       </p>
 
-      ${plaque.fame >= 3 && isCollected(plaque.id)
-        ? `<p class="pq-iconic-note">${icon('star')} <span>${esc(noteFor(plaque))}</span></p>` : ''}
+      ${noteBlock(plaque)}
 
       ${plaque.inscription ? `<blockquote class="pq-inscription">${esc(plaque.inscription)}</blockquote>` : ''}
 
@@ -259,6 +272,16 @@ export function renderPlaqueSheet(id = currentId) {
 export function openPlaque(id, { expand = false } = {}) {
   renderPlaqueSheet(id);
   sheet.open(expand ? 'full' : 'peek');
+}
+
+/** Bring a just-earned note into view: expand the open card and scroll to it. */
+export function revealNote() {
+  sheet.setState('full');
+  const body = qs('#sheet-plaque .sheet-body');
+  const note = qs('.pq-note', body);
+  if (!note) return;
+  const at = note.getBoundingClientRect(), view = body.getBoundingClientRect();
+  if (at.top < view.top || at.bottom > view.bottom) body.scrollTop += at.top - view.top - 12;
 }
 
 export const currentPlaqueId = () => currentId;

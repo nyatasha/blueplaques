@@ -382,7 +382,7 @@ js/
   ui.js / icons.js             DOM helpers, toasts, inline SVG icons
   analytics.js                 provider-agnostic trackEvent()
   static-page.js               the generated pages' runtime — analytics and Share
-data/iconic-notes.json         hand-written notes for Iconic plaques
+data/iconic-notes.json         hand-written notes, shown once a plaque is found
 data/walks.json                curated walk definitions — prose plus ordered plaque ids
 scripts/                       Python data pipeline
 tests/                         logic, SEO, analytics and smoke suites, CDP client

@@ -19,7 +19,7 @@ import * as mapView from './map.js';
 import { Sheet, initScrim, closeAllSheets } from './sheet.js';
 import { initSearch, clear as clearSearch } from './search.js';
 import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilters, isFiltered } from './filters.js';
-import { initPlaqueSheet, openPlaque, renderPlaqueSheet, mapFirstSheet } from './plaque-sheet.js';
+import { initPlaqueSheet, openPlaque, renderPlaqueSheet, revealNote, mapFirstSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
 import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
 import { getRouteMap, routeMapState, suspendRouteMap } from './walk-route-map.js';
@@ -27,7 +27,7 @@ import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
          walkProgress, walkProblems, stopIndex } from './walks.js';
 import { initMyLondon, renderMyLondon, showSegment } from './mylondon.js';
 import { syncUnlocks, evaluate as evaluateAchievements } from './achievements.js';
-import { celebrateIconic, loadIconicNotes, noteFor } from './celebrate.js';
+import { celebrateIconic, loadIconicNotes, curatedNote } from './celebrate.js';
 import { drawShareCard, toBlob, canShareImage, epithetFor } from './share-card.js';
 import { syncCompletions, hasActionableQuest, evaluate as evaluateQuests } from './quests.js';
 import { requestLocation, ensureLocation, locationSupported } from './location.js';
@@ -345,7 +345,10 @@ function handleCollect(plaque, wantsVerified) {
   setTimeout(() => qs('#counter').classList.remove('bump'), 500);
 
   const p = store.progress();
-  announce(`${plaque.title} collected. ${result.xp} XP. ${p.count} of ${p.total} discovered.`);
+  // An Iconic plaque's note is on its own card. Any other plaque with a written
+  // note shows it on the open plaque card; the toast and the XP are the usual ones.
+  const note = plaque.fame >= 3 ? '' : curatedNote(plaque);
+  announce(`${plaque.title} collected. ${result.xp} XP. ${p.count} of ${p.total} discovered.${note ? ` ${note}` : ''}`);
 
   if (plaque.fame >= 3) {
     // The 49 Iconic plaques get a moment rather than a toast. Everything that
@@ -377,6 +380,7 @@ function handleCollect(plaque, wantsVerified) {
   }
 
   refresh({ rerenderSheet: true });
+  if (note && state.openPlaqueId === plaque.id) revealNote();
 }
 
 /**

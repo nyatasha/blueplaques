@@ -734,8 +734,63 @@ if (lu) {
   q('.pq-peek')?.click();
   await until(() => !!q('.pq-iconic-note'), { timeout: 3000 });
   check('the note is kept in the plaque sheet', !!q('.pq-iconic-note'));
-  check('only Iconic plaques get one',
-        lu.state.plaques.filter(p => p.fame < 3).length > 0 && !!q('.pq-iconic-note'));
+  q('#plaque-close').click();
+  lu.reset();
+
+  /* ── Written notes, whatever the tier ─────────────────────────────────── */
+  group('discovery notes');
+  const written = Object.entries(await (await fetch('../data/iconic-notes.json')).json())
+    .filter(([id]) => !id.startsWith('_'));
+  const sheetText = () => q('#plaque-body').textContent;
+  const findByButton = async id => {
+    lu.open(id);
+    await until(() => q('#sheet-plaque').classList.contains('open') && !!q('#plaque-foot [data-act="collect"]'));
+    const early = !!q('.pq-note, .pq-iconic-note');
+    q('#plaque-foot [data-act="collect"]').click();
+    await until(() => lu.state.saved.collected[id]);
+    return early;
+  };
+  check('all 16 written notes load', written.length === 16, String(written.length));
+  for (const [id, note] of written) {
+    lu.reset();
+    const p = lu.state.byId.get(id);
+    const early = await findByButton(id);
+    if (p.fame >= 3) {
+      await until(() => !!q('.cel-note'), { timeout: 3000 });
+      check(`${p.title}: Iconic card with its own note`, !early && q('.cel-note')?.textContent === note);
+      q('.cel-done').click();
+      await until(() => q('#celebrate').hidden, { timeout: 3000 });
+      check('  and the gold note is kept', q('.pq-iconic-note span')?.textContent === note && !q('.pq-note'));
+    } else {
+      check(`${p.title}: its own note on the open card, only once found`,
+            !early && q('#sheet-plaque').dataset.state === 'full' && q('.pq-note span')?.textContent === note);
+      check('  no Iconic card, label or credit', q('#celebrate').hidden && !q('.pq-iconic-note')
+            && !/Iconic/.test(sheetText()) && lu.progress().iconic === 0
+            && !lu.snapshot().achievements.includes('icon_spotter'));
+      check('  XP is that of its tier', lu.progress().xp === (p.fame >= 2 ? 25 : 10), String(lu.progress().xp));
+    }
+    const kept = JSON.stringify(lu.snapshot());
+    q('#plaque-close').click();
+    lu.open(id);
+    q('.pq-peek')?.click();
+    check('  opened again: same note, nothing earned twice',
+          q('.pq-note span, .pq-iconic-note span')?.textContent === note
+          && !q('#plaque-foot [data-act="collect"]') && JSON.stringify(lu.snapshot()) === kept);
+    q('#plaque-close').click();
+  }
+  lu.reset();
+  const plainPlaque = lu.state.plaques.find(p => p.fame < 3 && !written.some(([id]) => id === p.id));
+  await findByButton(plainPlaque.id);
+  check('a plaque without a note stays as it was', !q('.pq-note, .pq-iconic-note')
+        && q('#sheet-plaque').dataset.state === 'peek' && !/Iconic/.test(sheetText()) && q('#celebrate').hidden);
+  q('#plaque-close').click();
+  lu.reset();
+  const derived = lu.state.plaques.find(p => p.fame >= 3 && !written.some(([id]) => id === p.id));
+  await findByButton(derived.id);
+  await until(() => !!q('.cel-note'), { timeout: 3000 });
+  check('an Iconic plaque without a written note keeps its derived line', (q('.cel-note')?.textContent || '').length > 20);
+  q('.cel-done').click();
+  await until(() => q('#celebrate').hidden, { timeout: 3000 });
   q('#plaque-close').click();
   lu.reset();
 

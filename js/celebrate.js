@@ -6,9 +6,11 @@
  * packet: the plaque is drawn as a plaque, the person gets a line of their own,
  * and the XP lands with it.
  *
- * The line comes from `data/iconic-notes.json` where one has been written, and
- * otherwise from facts derived from the dataset — rank by Wikipedia readership,
- * whether they lived and died at the address, which sets they belong to.
+ * The line comes from `data/iconic-notes.json` where one has been written
+ * (those notes belong to the plaque, not to its tier: curatedNote() gives them
+ * to any plaque once it is found, see plaque-sheet.js), and otherwise from
+ * facts derived from the dataset — rank by Wikipedia readership, whether they
+ * lived and died at the address, which sets they belong to.
  * Nothing here invents anything about a real person.
  */
 
@@ -62,7 +64,11 @@ function derivedNote(plaque) {
   return 'One of the map\'s Iconic Londoners.';
 }
 
-export const noteFor = plaque => notes[plaque.id] || derivedNote(plaque);
+/** The hand-written note for this plaque, whatever its tier; '' when there is none. */
+export const curatedNote = plaque => notes[plaque.id] || '';
+
+/** For Iconic plaques only: the derived lines call the person Iconic. */
+export const noteFor = plaque => curatedNote(plaque) || derivedNote(plaque);
 
 /**
  * Renders the celebration. Resolves when it has been dismissed, so the caller

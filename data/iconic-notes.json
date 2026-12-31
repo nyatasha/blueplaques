@@ -1,11 +1,11 @@
 {
   "_readme": [
-    "Hand-written notes shown when an Iconic discovery is collected.",
+    "Hand-written notes shown when a plaque is found, whatever its tier.",
     "Every line must be checkable against the plaque inscription or be a fact so",
     "well established it is not in dispute. Nothing is generated, and nothing is",
     "asserted about a real person that the record does not support. Plaques with",
-    "no entry here fall back to facts derived from the dataset itself, so this",
-    "file can stay short and stay honest. Keyed by OpenPlaques plaque id."
+    "no entry here show no note, or, if Iconic, a fact derived from the dataset, so",
+    "this file can stay short and stay honest. Keyed by OpenPlaques plaque id."
   ],
   "595": "Handel had moved in next door, at number 25, about two hundred and forty-five years earlier. Once Hendrix found out, he went and bought the records.",
   "41802": "His family moved here from Zanzibar when he was eighteen and still called Fred Bulsara, a long way from Wembley Stadium.",
