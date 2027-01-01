@@ -231,10 +231,10 @@ if (lu) {
         qa('#walks-body .walk-fact').length === 3,
         q('#walks-body .walk-facts')?.textContent.replace(/\s+/g, ' '));
   const routeLink = q('#walks-body [data-act="route"]');
-  check('the whole route opens in an external map',
-        /^https:\/\/www\.google\.com\/maps\/dir\//.test(routeLink?.getAttribute('href') || '')
-        && /travelmode=walking/.test(routeLink.getAttribute('href')),
-        routeLink?.getAttribute('href')?.slice(0, 70));
+  const startAt = lu.walks()[0].stops[0].plaque;
+  eq('directions go to the first stop only, in an external map', routeLink?.getAttribute('href'),
+     `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${startAt.lat},${startAt.lng}`)}&travelmode=walking`);
+  check('the link says which service opens', /Google Maps/.test(routeLink?.textContent));
   check('progress reuses the collection, not a second store',
         /\d+ \/ \d+ stops collected/.test(q('#walks-body .walk-progress').textContent),
         q('#walks-body .walk-progress')?.textContent.replace(/\s+/g, ' ').slice(0, 60));
@@ -245,25 +245,30 @@ if (lu) {
   await until(() => lu.state.filters.walk === startedSlug, { timeout: 4000 });
   eq('the walk filter activates', lu.state.filters.walk, startedSlug);
   check('it returns you to the map', q('#screen-walks').hidden);
-  check('the map count names the walk', /stops/.test(q('#map-count').textContent),
-        q('#map-count').textContent);
+  check('the active walk names itself and its first stop', !q('#walk-mode').hidden
+        && /Stop 1 of \d/.test(q('#walk-mode .wm-count').textContent)
+        && q('#walk-mode .wm-title').textContent === lu.walks()[0].name, q('#walk-mode').textContent.slice(0, 120));
+  eq('only numbered stops are on the map', [qa('#map .route-pin').length, qa('#map .marker-cluster, #map .pin').length].join(),
+     [stops.length, 0].join());
   check('the filter badge counts the walk', !q('#filter-badge').hidden);
   // Clear it through the UI so the map layer is rebuilt, not just the flag.
   lu.state.filters.walk = null;
   q('#chips .chip[data-cat="all"]').click();
   await until(() => q('#filter-badge').hidden, { timeout: 4000 });
 
-  // A stop opens the ordinary plaque sheet, so collecting from a walk is the
-  // same flow as collecting from the map.
+  // A stop in the list is selected on the card, and the card opens the ordinary
+  // plaque sheet, so collecting from a walk is the same flow as from the map.
   q('.tab[data-tab="walks"]').click();
   await until(() => qa('#walks-body .walk-stop').length > 0);
-  const firstStop = qa('#walks-body .walk-stop')[0];
-  const stopId = firstStop.dataset.id;
-  firstStop.click();
+  const pickedStop = qa('#walks-body .walk-stop')[1];
+  const stopId = pickedStop.dataset.id;
+  pickedStop.click();
+  eq('a stop in the list is selected on the card', q('#walk-step').dataset.stopId, stopId);
+  q('#walk-step [data-act="step-details"]').click();
   await until(() => q('#sheet-plaque').classList.contains('open'), { timeout: 5000 });
   eq('a stop opens that plaque on the map', lu.state.openPlaqueId, stopId);
   check('the plaque sheet links back to the walk',
-        !!q('#plaque-body [data-act="open-walk"]'),
+        !!q('#plaque-body [data-act="walk-back"], #plaque-body [data-act="open-walk"]'),
         q('#plaque-body .pq-walks')?.textContent.replace(/\s+/g, ' ').slice(0, 60));
   q('#plaque-close').click();
   // Leave the camera settled: the sections below start their own moves, and a

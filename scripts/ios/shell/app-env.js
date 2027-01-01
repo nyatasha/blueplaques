@@ -17,8 +17,6 @@
  *      nearYouButton: true   Near you is always on the map; tapping it is what
  *                            asks for location (js/app.js onNearYou)
  *      locationInvite: false no location invitation at start-up (decision-log #53)
- *      walkRouteMap: true    a walk's screen opens with a map of all its stops,
- *                            numbered and joined in visit order (js/walk-route-map.js)
  *      publicUrl: '…'        the public site, used in every link the app hands to
  *                            somebody else (js/config.js publicBase): the app's
  *                            own capacitor:// address opens nowhere else
@@ -29,7 +27,7 @@
  *    lands on a missing file.
  */
 window.LU_ENV = Object.freeze({ packaged: 'ios', basemap: 'pmtiles', analytics: false,
-  nearYouButton: true, locationInvite: false, mapFirstSheet: true, walkRouteMap: true,
+  nearYouButton: true, locationInvite: false, mapFirstSheet: true,
   publicUrl: 'https://nyatasha.github.io/blueplaques/' });
 
 (function () {

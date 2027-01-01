@@ -25,8 +25,9 @@ import { loadPlaques } from '../../js/data.js';
 import * as store from '../../js/state.js';
 import { state } from '../../js/state.js';
 import { buildSuggestions } from '../../js/search.js';
-import { loadWalks, walkBySlug, walkProgress, formatWalkDistance,
-         routeDirectionsUrl } from '../../js/walks.js';
+import { loadWalks, walkBySlug, walkProgress, formatWalkDistance, nextToFind } from '../../js/walks.js';
+import { parseSession, WALK_KEY } from '../../js/walk-session.js';
+import { directionsUrl } from '../../js/geo.js';
 import { evaluate as evaluateQuests } from '../../js/quests.js';
 import { syncUnlocks } from '../../js/achievements.js';
 import { encodeBackup, decodeBackup, mergeBackup } from '../../js/backup.js';
@@ -98,11 +99,30 @@ eq('stop names in walking order', walk?.stops.map(s => s.plaque.title), WALK.nam
 eq('derived distance', formatWalkDistance(walk), WALK.distance);
 eq('derived walking time', walk?.minutes, WALK.minutes);
 {
-  const url = decodeURIComponent(routeDirectionsUrl(walk));
-  const first = walk.stops[0].plaque, last = walk.stops.at(-1).plaque;
-  check('directions start at stop 1', url.includes(`origin=${first.lat},${first.lng}`), url);
-  check('directions end at stop 8', url.includes(`destination=${last.lat},${last.lng}`), url);
-  eq('six intermediate waypoints', (url.split('waypoints=')[1] || '').split('&')[0].split('|').length, 6);
+  for (const { plaque } of walk.stops) {
+    const url = decodeURIComponent(directionsUrl(plaque));
+    check(`directions to ${plaque.id} go to its own coordinates and nowhere else`,
+          url.includes(`destination=${plaque.lat},${plaque.lng}&`) && !/origin|waypoints/.test(url), url);
+  }
+}
+
+/* ── The walk in progress (js/walk-session.js) ──────────────────────────── */
+{
+  const ids = walk.ids, last = ids.length - 1;
+  eq('next to find, nothing found, is the following stop', nextToFind(walk, 0), 1);
+  eq('from the last stop it wraps to the first', nextToFind(walk, last), 0);
+  const ok = { version: 1, walk: walk.slug, stop: ids[2] };
+  eq('a saved walk reads back', parseSession(JSON.stringify(ok)).session?.stop, ids[2]);
+  for (const [name, text] of Object.entries({
+    'not JSON': '{"version":1,', 'an array': '[]', 'a number': '7', 'null': 'null',
+    'a later version': JSON.stringify({ ...ok, version: 2 }),
+    'a walk that no longer exists': JSON.stringify({ ...ok, walk: 'gone' }),
+    'no walk': JSON.stringify({ version: 1, stop: ids[0] }),
+  })) eq(`damaged save is dropped: ${name}`, parseSession(text).session, null);
+  const moved = parseSession(JSON.stringify({ ...ok, stop: 'not-a-stop' })).session;
+  eq('a stop no longer on the walk keeps the walk, at the first stop to find', moved?.stop, ids[0]);
+  eq('nothing saved is not damage', parseSession(null).damaged, false);
+  check('the key is its own, outside the progress save', WALK_KEY === 'londonUncovered:walk:v1' && WALK_KEY !== STORAGE_KEY);
 }
 
 /* ── Repeat discovery → expected reward ─────────────────────────────────── */

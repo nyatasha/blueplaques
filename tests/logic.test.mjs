@@ -11,7 +11,7 @@
 
 import { rawStorage } from './env.mjs';
 import { xpForLevel, levelFromXp, XP, VERIFY_RADIUS_M, CATEGORY_BY_SLUG } from '../js/config.js';
-import { distanceMetres, formatDistance, walkingMinutes, directionsUrl } from '../js/geo.js';
+import { distanceMetres, formatDistance, walkingMinutes, directionsUrl, directionsApp } from '../js/geo.js';
 import * as storage from '../js/storage.js';
 import { loadPlaques } from '../js/data.js';
 import * as store from '../js/state.js';
@@ -22,7 +22,7 @@ import { recommendNext } from '../js/recommend.js';
 import { encodeBackup, decodeBackup, mergeBackup } from '../js/backup.js';
 import { buildThemes, THEME_DEFS } from '../js/themes.js';
 import { buildWalks, walkProgress, formatWalkDistance, formatDuration, walkEstimate,
-         routeDirectionsUrl } from '../js/walks.js';
+         nextToFind } from '../js/walks.js';
 
 let passed = 0;
 const failures = [];
@@ -70,9 +70,16 @@ eq('walk time floor is 1 min', walkingMinutes(10), 1);
 eq('walk time 400 m', walkingMinutes(400), 5);
 const dirUrl = directionsUrl({ lat: 51.5, lng: -0.12 });
 check('directions url carries the destination', decodeURIComponent(dirUrl).includes('51.5,-0.12'));
-check('directions url is Google Maps on every platform',
+check('directions url is Google Maps on the website',
   dirUrl.startsWith('https://www.google.com/maps/dir/'), dirUrl);
 check('directions url asks for walking', dirUrl.includes('travelmode=walking'));
+check('no starting point is sent: the maps app works it out', !/origin|waypoints/.test(dirUrl), dirUrl);
+globalThis.LU_ENV = { packaged: true };
+eq('the iPhone app opens Apple Maps, walking', decodeURIComponent(directionsUrl({ lat: 51.5, lng: -0.12 })),
+   'https://maps.apple.com/?daddr=51.5,-0.12&dirflg=w');
+eq('and says so', directionsApp(), 'Apple Maps');
+delete globalThis.LU_ENV;
+eq('the website says Google Maps', directionsApp(), 'Google Maps');
 
 /* ── Storage robustness (PRD §38) ───────────────────────────────────────── */
 group('storage');
@@ -358,18 +365,7 @@ store.invalidate();
 eq('distance rounds to half a kilometre', [1880, 2390, 3110].map(m => formatWalkDistance(walkEstimate(m, 8))).join(), ['2 km', '2.5 km', '3 km'].join());
 eq('durations read naturally', [45, 60, 75, 120].map(formatDuration).join(), ['45 min', '1 hr', '1 hr 15 min', '2 hr'].join());
 
-const routeUrl = routeDirectionsUrl(sampleWalk);
-check('the route link is a walking direction request',
-      routeUrl.startsWith('https://www.google.com/maps/dir/?') &&
-      routeUrl.includes('travelmode=walking'));
-check('it starts at the first stop and ends at the last',
-      routeUrl.includes(`origin=${encodeURIComponent(`${sampleWalk.stops[0].plaque.lat},${sampleWalk.stops[0].plaque.lng}`)}`) &&
-      routeUrl.includes(`destination=${encodeURIComponent(`${sampleWalk.stops.at(-1).plaque.lat},${sampleWalk.stops.at(-1).plaque.lng}`)}`));
-eq('every stop in between is a waypoint',
-   routeUrl.split('waypoints=')[1].split('&')[0].split('|').length,
-   sampleWalk.stops.length - 2);
-// Google Maps caps a keyless directions URL at nine waypoints.
-check('no walk exceeds the waypoint limit', walks.every(w => w.stops.length - 2 <= 9));
+eq('next to find is the following stop not yet found', nextToFind(sampleWalk, sampleWalk.ids.length - 2), sampleWalk.ids.length - 1);
 
 /* ── Backup links ───────────────────────────────────────────────────────── */
 group('backup');

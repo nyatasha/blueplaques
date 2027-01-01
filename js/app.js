@@ -21,7 +21,10 @@ import { initSearch, clear as clearSearch } from './search.js';
 import { initFilters, openFilters, refreshFilters, activeFilterCount, clearFilters, isFiltered } from './filters.js';
 import { initPlaqueSheet, openPlaque, renderPlaqueSheet, revealNote, mapFirstSheet } from './plaque-sheet.js';
 import { initQuestScreen, renderQuest } from './quest-screen.js';
-import { initWalkScreen, renderWalks, showWalk, setWalkStep } from './walk-screen.js';
+import { initWalkScreen, renderWalks, showWalk, currentWalkSlug, chooseOpenWalkStop } from './walk-screen.js';
+import { loadSession, savedWalk, beginSession, endSession, tidySession, markOpen, wasOpen,
+         walkStep, setWalkStep, releaseStep } from './walk-session.js';
+import { initWalkMode, renderWalkMode, activeWalk, noteFind } from './walk-mode.js';
 import { getRouteMap, routeMapState, suspendRouteMap } from './walk-route-map.js';
 import { loadWalks, walkBySlug, allWalks, walksWithPlaque,
          walkProgress, walkProblems, stopIndex } from './walks.js';
@@ -44,6 +47,8 @@ import { watchForInstallPrompt, shouldOfferInstall, markOffered, canPromptDirect
 
 let sheets = {};
 let booted = false;
+/** Was this tab following a walk when the page was last loaded? Read before anything clears it. */
+const walkWasOpen = wasOpen();
 
 /** Where the save lives, in the words a person would use. */
 const savedHere = () => (globalThis.LU_ENV?.packaged ? 'on this device' : 'in this browser');
@@ -78,6 +83,7 @@ function setTab(tab, { track = true } = {}) {
   if (tab === 'mylondon') { renderMyLondon(); if (track) trackEvent('my_london_opened'); }
   if (tab === 'map') requestAnimationFrame(() => mapView.invalidateSize());
   if (tab !== 'map') closeAllSheets();
+  syncWalk();
 }
 
 /* ── Chips ─────────────────────────────────────────────────────────────── */
@@ -118,6 +124,8 @@ function toggleCategory(slug) {
 /* ── Shared refresh ────────────────────────────────────────────────────── */
 
 function refresh({ rerenderSheet = false } = {}) {
+  tidySession();
+  syncWalk({ filtersFollow: true });
   const visible = mapView.applyFilters();
   const p = store.progress();
 
@@ -127,10 +135,7 @@ function refresh({ rerenderSheet = false } = {}) {
   const countEl = qs('#map-count');
   const activeTheme = state.filters.theme
     ? state.themes.find(t => t.id === state.filters.theme) : null;
-  const activeWalk = state.filters.walk ? walkBySlug(state.filters.walk) : null;
-  countEl.textContent = activeWalk
-    ? `${activeWalk.name} · ${fmtNumber(visible.length)} stops`
-    : activeTheme
+  countEl.textContent = activeTheme
     ? `${activeTheme.name} · ${fmtNumber(visible.length)} left`
     : visible.length === p.total
       ? `${fmtNumber(p.total)} discoveries`
@@ -186,14 +191,14 @@ function discoveryList(rows, { heading, count, emptyText }) {
       <span class="level-xp">${fmtNumber(count)}</span>
     </div>
     <div class="mp-list">
-      ${rows.length ? rows.map(({ p, d, n }, i) => {
+      ${rows.length ? rows.map(({ p, d }, i) => {
         const done = isCollected(p.id);
         return plaqueRow({
           href: p.url,
           className: `mp-item${p.fame >= 3 ? ' iconic' : ''}${done ? ' done' : ''}`,
           attrs: `data-panel-id="${esc(p.id)}"`,
           html: `
-          <span class="mp-rank">${n || (done ? icon('check') : i + 1)}</span>
+          <span class="mp-rank">${done ? icon('check') : i + 1}</span>
           <span class="recent-main">
             <span class="recent-name">${esc(p.title)}</span>
             <span class="recent-sub">${esc(p.categoryLabel)}${p.fame >= 3 ? ' · Iconic' : ''}</span>
@@ -216,18 +221,15 @@ function renderMapPanel(visible) {
   if (!host) return;
   const located = !!state.userPos;
   const searching = state.query.trim().length > 0 || isFiltered();
-  // With a walk on the map the list is that walk: its order and its stop numbers.
-  const walk = state.filters.walk ? walkBySlug(state.filters.walk) : null;
-  const rows = walk
-    ? visible.map(p => ({ p, d: located ? distanceMetres(state.userPos, p) : null, n: stopIndex(walk, p.id) + 1 }))
-      .sort((a, b) => a.n - b.n)
-    : rankedRows(visible, { byDistance: located, limit: 12 });
+  // An active walk has the panel to itself, with its own numbered list (js/walk-mode.js).
+  if (activeWalk()) { host.innerHTML = ''; return; }
+  const rows = rankedRows(visible, { byDistance: located, limit: 12 });
   host.innerHTML = discoveryList(rows, {
     // "In this view" is a claim about the whole filtered set, so it counts all
     // of it. The other two headings name the rows themselves, so they count
     // those: the whole-dataset total beside "Iconic Londoners" answered a
     // different question.
-    heading: walk ? 'In walking order' : located ? 'Near you' : searching ? 'In this view' : 'Iconic Londoners',
+    heading: located ? 'Near you' : searching ? 'In this view' : 'Iconic Londoners',
     count: searching && !located ? visible.length : rows.length,
     emptyText: 'Nothing matches the current filters.',
   })
@@ -339,6 +341,8 @@ function handleCollect(plaque, wantsVerified) {
   const result = store.collect(plaque.id, verified);
   if (!result) return;
 
+  noteFind(plaque.id);
+
   trackEvent('discovery_collected', {
     verified: result.verified, fame: plaque.fame, category: plaque.category,
   });
@@ -362,8 +366,9 @@ function handleCollect(plaque, wantsVerified) {
     // Bookkeeping happens now; only the toasts wait behind the card.
     const earned = recordUnlocks();
     recordMilestones();
-    recordWalkCompletions(plaque);
+    const finished = recordWalkCompletions(plaque);
     celebrateIconic(plaque, result.xp).then(() => {
+      showWalkToasts(finished);
       showUnlockToasts(earned);
       warnIfNotPersisted();
       maybeOfferInstall();
@@ -379,13 +384,15 @@ function handleCollect(plaque, wantsVerified) {
     });
     celebrateUnlocks();
     recordMilestones();
-    recordWalkCompletions(plaque);
+    showWalkToasts(recordWalkCompletions(plaque));
     warnIfNotPersisted();
     maybeOfferInstall();
   }
 
   refresh({ rerenderSheet: true });
   if (note && state.openPlaqueId === plaque.id) revealNote();
+  // A note makes the walk panel taller; keep the stop's marker clear of it.
+  if (activeWalk() && !state.openPlaqueId) mapView.selectRouteStop(walkStep(activeWalk().slug));
 }
 
 /**
@@ -436,9 +443,18 @@ function recordWalkCompletions(plaque) {
   const newly = walksWithPlaque(plaque.id)
     .filter(w => !done.includes(w.slug) && walkProgress(w).complete)
     .map(w => w.slug);
-  if (!newly.length) return;
+  if (!newly.length) return [];
   newly.forEach(slug => trackEvent('walk_completed', { walk: slug }));
   store.setSetting('finishedWalks', [...done, ...newly]);
+  return newly;
+}
+
+/** Says a walk is finished, once. It carries no XP: a walk never has. */
+function showWalkToasts(slugs) {
+  slugs.map(walkBySlug).forEach(walk => toast({
+    eyebrow: 'Walk complete', title: walk.name, desc: `You have found all ${walk.stops.length} stops.`,
+    iconName: 'footsteps',
+  }));
 }
 
 /**
@@ -996,6 +1012,7 @@ function openCategoryOnMap(slug, { from = 'collection' } = {}) {
   if (!CATEGORY_BY_SLUG.has(slug)) return;
   state.filters.categories.clear();
   state.filters.categories.add(slug);
+  state.filters.walk = null;
   state.filters.status = 'uncollected';   // show what is left to find
   clearSearch({ silent: true });
   syncChips();
@@ -1012,6 +1029,7 @@ function openThemeOnMap(themeId) {
   if (!theme) return;
   state.filters.categories.clear();
   state.filters.theme = themeId;
+  state.filters.walk = null;
   state.filters.status = 'uncollected';
   state.filters.fame = 'all';
   clearSearch({ silent: true });
@@ -1024,14 +1042,65 @@ function openThemeOnMap(themeId) {
   announce(`${theme.name} — showing what is left to find.`);
 }
 
+/* ── Following a walk ──────────────────────────────────────────────────── */
+
+const desktop = () => window.matchMedia('(min-width: 900px)').matches;
+
 /**
- * "Start walk" — puts the whole route on the map.
- *
- * Unlike a themed collection this shows every stop, collected or not: a walk is
- * a route to follow, and hiding the ones already found would break it in half.
+ * Brings the map, the active walk view and the Continue button in line with the
+ * state. `state.filters.walk` is the walk being followed, if any; anything that
+ * clears the filters therefore leaves walk mode too. On a desktop window a walk
+ * open on the Walks tab is drawn on the map beside it in the same way.
  */
-function openWalkOnMap(walk) {
+function syncWalk({ filtersFollow = false } = {}) {
+  const followed = state.filters.walk ? walkBySlug(state.filters.walk) : null;
+  const left = activeWalk() && !followed;
+  renderWalkMode(followed);
+  markOpen(!!followed);
+
+  const shown = state.tab === 'walks' && desktop() ? walkBySlug(currentWalkSlug()) : null;
+  const onMap = shown || followed;
+  const changed = mapView.showRoute(onMap, onMap ? walkStep(onMap.slug) : 0,
+    shown && shown !== followed ? chooseOpenWalkStop : chooseFromMap);
+  document.body.dataset.route = onMap ? 'on' : 'off';
+  qs('#walk-fit').hidden = !onMap;
+  if (changed && onMap) mapView.fitRoute();
+  if ((changed || left) && !filtersFollow) refresh();      // the catalogue's pins go or come back
+
+  const saved = savedWalk(), resume = qs('#walk-resume');
+  const walk = saved && !followed ? walkBySlug(saved.walk) : null;
+  resume.hidden = !walk;
+  document.body.dataset.resume = walk ? 'on' : 'off';
+  if (walk) {
+    resume.innerHTML = `${icon('footsteps')}<span><b>Continue walk</b><small>${esc(walk.name)}, stop ${
+      walkStep(walk.slug) + 1} of ${walk.stops.length}</small></span>`;
+  }
+}
+
+/** A numbered marker on the main map: the walk's screen answers while it is open, else the active walk. */
+function chooseFromMap(index) {
+  if (state.tab === 'walks') chooseOpenWalkStop(index);
+  else chooseActiveStop(index);
+}
+
+/** Look at stop `index` of the walk being followed. Never collects anything. */
+function chooseActiveStop(index) {
+  const walk = activeWalk();
   if (!walk) return;
+  const i = setWalkStep(walk.slug, index);
+  renderWalkMode(walk);
+  if (state.openPlaqueId) selectPlaque(walk.ids[i], { from: 'walk', walk: walk.slug, index: i, expand: true });
+  mapView.selectRouteStop(i);
+  const { title, address } = walk.stops[i].plaque;
+  announce(`Stop ${i + 1} of ${walk.stops.length}: ${title}, ${address || 'no address recorded'}.`);
+}
+
+/**
+ * Follow `walk` on the map from its selected stop. Every stop is shown, found
+ * or not: a walk is a route to follow, and hiding the ones already found would
+ * break it in half.
+ */
+function enterWalk(walk) {
   clearFilters();
   state.filters.walk = walk.slug;
   clearSearch({ silent: true });
@@ -1039,9 +1108,66 @@ function openWalkOnMap(walk) {
   setTab('map');
   closeAllSheets();
   refresh();
-  mapView.fitToIds(walk.ids);
+  mapView.fitRoute();
+  announce(`${walk.name}. Stop ${walkStep(walk.slug) + 1} of ${walk.stops.length}, ${walkProgress(walk).found} found.`);
+}
+
+/** "Start walk" on a walk's screen; for the walk in progress the same button continues it. */
+function startWalk(walk) {
+  if (!walk) return;
+  if (savedWalk()?.walk === walk.slug) { enterWalk(walk); return; }
+  setWalkStep(walk.slug, walkStep(walk.slug));
+  beginSession(walk.slug);
+  enterWalk(walk);
   trackEvent('walk_started', { walk: walk.slug });
-  announce(`${walk.name} — ${walk.stops.length} stops on the map.`);
+}
+
+function resumeWalk() {
+  const walk = savedWalk() && walkBySlug(savedWalk().walk);
+  if (walk) enterWalk(walk);
+}
+
+/** A refresh in the middle of a walk returns to it. A fresh visit offers Continue walk instead. */
+function reopenWalk() {
+  const reloaded = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
+  if (!reloaded || !walkWasOpen || !savedWalk()) return false;
+  resumeWalk();
+  return true;
+}
+
+/** Out of walk mode for now; the place is kept. */
+function leaveWalk() {
+  const kept = !!savedWalk();
+  state.filters.walk = null;
+  refresh();
+  if (kept) qs('#walk-resume').focus({ preventScroll: true });
+  announce(kept ? 'Walk paused. Your place is saved. Continue walk brings you back.' : 'Back to the whole map.');
+}
+
+/** The walk is over and its place forgotten. Everything found stays found. */
+function endWalk() {
+  endSession();
+  state.filters.walk = null;
+  refresh();
+  toast({ eyebrow: 'Walk ended', title: 'Your discoveries are kept', iconName: 'check', gold: false });
+  announce('Walk ended. Your discoveries are kept.');
+}
+
+function finishWalk() {
+  const { slug } = activeWalk();
+  endSession();
+  releaseStep(slug);          // next time it begins at the beginning
+  state.filters.walk = null;
+  setTab('walks');
+  showWalk(slug);
+  refresh();
+}
+
+function clearProgress() {
+  store.resetProgress();
+  endSession();
+  state.filters.walk = null;
+  state.plaques.forEach(p => mapView.refreshMarker(p.id));
 }
 
 /**
@@ -1060,7 +1186,10 @@ function walkStopFor(id, { walk, index } = {}) {
 function selectPlaque(id, { from, walk, index, expand = false } = {}) {
   const plaque = state.byId.get(id);
   if (!plaque) return;
+  // A stop of some other walk: the walk being followed steps aside, saved.
+  if (walk && activeWalk() && walk !== activeWalk().slug) state.filters.walk = null;
   state.walkStop = walkStopFor(id, { walk, index });
+  if (state.walkStop) setWalkStep(state.walkStop.slug, state.walkStop.index);
   setTab('map');
   // A search selection clears the query, so re-apply filters before moving the
   // camera — otherwise the marker may still be sitting outside the layer.
@@ -1071,7 +1200,7 @@ function selectPlaque(id, { from, walk, index, expand = false } = {}) {
   // It also opens at walking scale (z17), where the basemap names the
   // surrounding streets; at z16 the selected marker can sit on the one label
   // naming its own street (34 Tite Street, Session 7 preview).
-  const walkScale = state.walkStop && mapFirstSheet();
+  const walkScale = state.walkStop && mapFirstSheet() && !activeWalk();
   if (walkScale) expand = false;
   showPlaque(id, Math.max(mapView.getMap().getZoom(), walkScale ? 17 : 16), { expand });
 }
@@ -1092,6 +1221,7 @@ function backToWalk() {
   const slug = state.walkStop?.slug;
   if (!slug) return;
   sheets.plaque.close();
+  if (activeWalk()?.slug === slug) return;      // the active walk is right behind the card
   setTab('walks');
   showWalk(slug);
   qs('#walk-step')?.scrollIntoView({ block: 'start' });
@@ -1103,8 +1233,11 @@ function backToWalk() {
  */
 function showPlaque(id, zoom, { expand = false } = {}) {
   openPlaque(id, { expand });
+  document.body.dataset.plaque = 'open';
   mapView.syncSelection();
-  mapView.focusPlaque(id, { zoom });
+  // A stop of the walk on the map is already marked there. The camera stays, so
+  // closing the card gives back the view the visitor left.
+  if (!mapView.onRoute(id)) mapView.focusPlaque(id, { zoom });
 }
 
 /**
@@ -1122,14 +1255,13 @@ function openDeepLinkedPlaque() {
 
 /**
  * `?walk=<slug>` — the deep link the generated static walk pages point back at.
- * Opens the walk's own screen and puts its stops on the map, so arriving from a
- * search result lands on the route rather than on the whole of London.
+ * Opens the walk's own screen with its route map, so arriving from a search
+ * result lands on the route rather than on the whole of London.
  */
 function openDeepLinkedWalk() {
   const slug = new URLSearchParams(location.search).get(WALK_PARAM);
   const walk = slug ? walkBySlug(slug) : null;
   if (!walk) return false;
-  openWalkOnMap(walk);
   setTab('walks');
   showWalk(walk.slug);
   return true;
@@ -1188,7 +1320,14 @@ function followBrandbar() {
 function wire() {
   followBrandbar();
   sheets.plaque = new Sheet('#sheet-plaque', {
-    onClose: () => { state.openPlaqueId = null; mapView.syncSelection(); },
+    onClose: () => {
+      state.openPlaqueId = null;
+      document.body.dataset.plaque = 'closed';
+      mapView.syncSelection();
+      // Back to the active walk, at the stop the card was showing.
+      const walk = activeWalk();
+      if (walk) { renderWalkMode(walk); mapView.selectRouteStop(walkStep(walk.slug)); }
+    },
   });
   sheets.filters = new Sheet('#sheet-filters', { alwaysScrim: true });
   sheets.about = new Sheet('#sheet-about', { alwaysScrim: true });
@@ -1213,6 +1352,17 @@ function wire() {
     onOpenWalk: slug => { setTab('walks'); showWalk(slug); },
     onWalkStep: stepWalkStop,
     onBackToWalk: backToWalk,
+    onContinueWalk: index => { sheets.plaque.close(); chooseActiveStop(index); },
+  });
+
+  initWalkMode({
+    onChoose: chooseActiveStop,
+    onCollect: handleCollect,
+    onDetails: i => selectPlaque(activeWalk().ids[i], { from: 'walk', walk: activeWalk().slug, index: i, expand: true }),
+    onDirections: walk => trackEvent('walk_directions', { walk: walk.slug }),
+    onLeave: leaveWalk,
+    onEnd: endWalk,
+    onFinish: finishWalk,
   });
 
   initFilters(sheets.filters, {
@@ -1231,8 +1381,15 @@ function wire() {
 
   initWalkScreen({
     onOpenPlaque: (id, ctx = {}) => selectPlaque(id, { from: 'walk', ...ctx }),
-    onStartWalk: openWalkOnMap,
+    onStartWalk: startWalk,
+    onResumeWalk: resumeWalk,
+    onEndWalk: endWalk,
+    onWalkShown: () => syncWalk(),
+    onStopChosen: (index, options) => mapView.selectRouteStop(index, options),
+    onFitRoute: mapView.fitRoute,
   });
+  on(qs('#walk-resume'), 'click', resumeWalk);
+  on(qs('#walk-fit'), 'click', mapView.fitRoute);
 
   initMyLondon({
     onOpenPlaque: id => selectPlaque(id, { from: 'my-london' }),
@@ -1300,14 +1457,15 @@ function wire() {
 
   on(qs('#reset-progress'), 'click', () => {
     if (!window.confirm('Reset all progress? This cannot be undone.')) return;
-    store.resetProgress();
-    state.plaques.forEach(p => mapView.refreshMarker(p.id));
+    clearProgress();
     sheets.about.close();
     refresh({ rerenderSheet: true });
     announce('Progress reset.');
   });
 
   on(window, 'resize', () => mapView.invalidateSize());
+  // Crossing the desktop width moves a walk's route between its screen and the main map.
+  window.matchMedia('(min-width: 900px)').addEventListener('change', () => refresh());
   on(document, 'keydown', e => {
     // "/" jumps to search, except while typing in a field: the backup sheet's
     // paste box is a textarea, and a link is full of slashes.
@@ -1350,6 +1508,7 @@ async function boot() {
   // Both best-effort: a failure costs the walks or the curated lines, nothing else.
   // Waited for, so a plaque opened from a link shows its curated line at once.
   await Promise.all([loadWalks(state.byId), loadIconicNotes()]);
+  await loadSession(window.LU_DURABLE || null);
   mapView.initMap(selectPlaque);
   mapView.buildMarkers();
   wire();
@@ -1367,6 +1526,7 @@ async function boot() {
   // would open underneath it.
   const restore = pendingRestore();
   if (restore) offerRestore(restore);
+  else if (reopenWalk()) { /* the page was refreshed in the middle of a walk */ }
   else if (!openDeepLinkedPlaque() && !openDeepLinkedWalk()
            && !openDeepLinkedCategory()) maybeInviteLocation();
   qs('#total-count').textContent = fmtNumber(state.plaques.length);
@@ -1378,12 +1538,14 @@ async function boot() {
     state, progress: store.progress, events: recordedEvents,
     walks: allWalks,
     walkProblems,
-    reset: () => { store.resetProgress(); state.plaques.forEach(p => mapView.refreshMarker(p.id)); refresh(); },
+    reset: () => { clearProgress(); refresh(); },
     collect: (id, verified = false) => { handleCollect(state.byId.get(id), verified); },
     open: id => selectPlaque(id, { from: 'console' }),
     map: () => mapView.getMap(),
     routeMap: getRouteMap,
     route: routeMapState,
+    mainRoute: mapView.routeState,
+    walk: () => ({ active: activeWalk()?.slug ?? null, saved: savedWalk() }),
     verifyAnywhere: setVerifyAnywhere,
     backupUrl: () => backupUrl(state.saved),
     snapshot,

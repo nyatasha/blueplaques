@@ -61,6 +61,10 @@ python3 scripts/validate_walks.py --self-test || status=1
 python3 tests/walks.test.py || status=1
 
 echo
+echo "── following a walk, leaving it and coming back ─────────────"
+python3 tests/walk_mode.test.py || status=1
+
+echo
 echo "── life dates and catalogue corrections ─────────────────────"
 python3 tests/life_dates.test.py || status=1
 

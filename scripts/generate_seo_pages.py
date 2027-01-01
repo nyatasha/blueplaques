@@ -955,6 +955,15 @@ def walk_practical_block(walk):
       </details>"""
 
 
+def walking_url(plaque):
+    """Walking directions to one plaque, from wherever the visitor is. One stop
+    at a time: a mobile browser takes three waypoints and every walk has more
+    (https://developers.google.com/maps/documentation/urls/get-started, read
+    2027-01-01). The same link js/geo.js builds."""
+    return ("https://www.google.com/maps/dir/?api=1"
+            f"&destination={plaque['lat']:.5f},{plaque['lng']:.5f}&travelmode=walking")
+
+
 def walk_stops_block(walk):
     """The ordered stops, as an <ol> — each an anchor to that plaque's page."""
     items = []
@@ -978,6 +987,8 @@ def walk_stops_block(walk):
             + f'{esc(p["title"])}</a></h3>\n'
             + f'          <p class="walk-stop-meta">{esc(meta)}</p>\n'
             + (f'          {note}\n' if note else "")
+            + f'          <p class="walk-stop-dir"><a class="sp-link" href="{esc(walking_url(p))}" rel="noopener nofollow" '
+            + f'target="_blank" aria-label="Directions to {esc(p["title"])} in Google Maps">Directions</a></p>\n'
             + '        </li>')
     return ('      <ol class="walk-stops">\n' + "\n".join(items) + "\n      </ol>")
 
@@ -1055,14 +1066,6 @@ def render_walk_page(walk, others):
     url = site_url(WALKS_DIR, walk["slug"])
     title = f"{walk['name']} — a self-guided blue plaque walk — {SITE_NAME}"
     description = walk_description(walk)
-    first, last = walk["stops"][0]["plaque"], walk["stops"][-1]["plaque"]
-    waypoints = "|".join(f"{s['plaque']['lat']:.5f},{s['plaque']['lng']:.5f}"
-                         for s in walk["stops"][1:-1])
-    route = (f"https://www.google.com/maps/dir/?api=1"
-             f"&origin={first['lat']:.5f},{first['lng']:.5f}"
-             f"&destination={last['lat']:.5f},{last['lng']:.5f}"
-             + (f"&waypoints={quote(waypoints, safe='|')}" if waypoints else "")
-             + "&travelmode=walking")
     more = "\n".join(
         f'      <li><a href="../{esc(o["slug"])}/">{esc(o["name"])}</a>'
         f'<span class="sp-near-meta">{esc(o["area"])} · {esc(walk_summary(o))}</span></li>'
@@ -1111,8 +1114,8 @@ def render_walk_page(walk, others):
          walk on the map</a>
       {share_button("Share this walk")}
       <p class="walk-links">
-        <a class="sp-link" href="{esc(route)}" rel="noopener nofollow" target="_blank">Open the
-        route in Google Maps</a>
+        <a class="sp-link" href="{esc(walking_url(walk["stops"][0]["plaque"]))}" rel="noopener nofollow"
+           target="_blank">Directions to the start in Google Maps</a>
       </p>
     </article>
 

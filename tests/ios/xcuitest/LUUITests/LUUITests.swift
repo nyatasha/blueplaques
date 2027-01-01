@@ -168,9 +168,9 @@ final class LUUITests: XCTestCase {
 
     // MARK: online: a real pin
 
-    /// Walks → fixture walk → "Start walk" puts its stops on the map as real
-    /// pins. Tap one pin, then check the sheet shows that plaque's name, dates
-    /// and address, and that the map credits were on screen.
+    /// Walks → fixture walk → "Start walk" puts its numbered stops on the map.
+    /// Tap one, open its details, then check the sheet shows that plaque's name,
+    /// dates and address, and that the map credits were on screen.
     func testOnlinePinTap() throws {
         let e = try expectations()
         let app = launch()
@@ -184,7 +184,8 @@ final class LUUITests: XCTestCase {
         check("Start walk button", start.waitForExistence(timeout: 30))
         tapSettled(start)
 
-        let pin = labelled(web.buttons, "==", e.pin.title)
+        // Every stop's marker is "Stop i of n: Title", the last one with "(finish)".
+        let pin = web.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop ' AND label CONTAINS %@", ": \(e.pin.title)")).firstMatch
         check("pin for \(e.pin.title) on the map", pin.waitForExistence(timeout: 30))
         let deadline = Date().addingTimeInterval(20)
         while !pin.isHittable && Date() < deadline { usleep(250_000) }
@@ -202,10 +203,10 @@ final class LUUITests: XCTestCase {
         shot(app, "online-1-walk-pins-and-credits")
         pin.tap()
         print("LU_UI info tapped pin \"\(e.pin.title)\" at \(pin.frame)")
-        let peek = labelled(web.buttons, "==", "Expand details for \(e.pin.title)")
-        check("tapping the pin opens \(e.pin.title)", peek.waitForExistence(timeout: 20))
-        shot(app, "online-2-sheet-peek")
-        tapSettled(peek)
+        let details = labelled(web.buttons, "==", "Plaque details: \(e.pin.title)")
+        check("tapping the pin selects \(e.pin.title)", details.waitForExistence(timeout: 20))
+        shot(app, "online-2-stop-selected")
+        tapSettled(details)
         let addressText = labelled(web.staticTexts, "==", e.pin.address)
         _ = addressText.waitForExistence(timeout: 15)
         let address = readAfter("Address", in: web)

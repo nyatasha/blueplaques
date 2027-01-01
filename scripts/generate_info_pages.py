@@ -87,8 +87,8 @@ verified, and the date.</p>
 how in {apple_location}.</p>
 
 <h2>What is saved on your iPhone</h2>
-<p>Your discoveries (plaque numbers, dates and whether each was verified), your XP and achievements, and a few app
-settings are saved on your iPhone only. We cannot see them. Deleting the app deletes them, and &ldquo;Reset my
+<p>Your discoveries (plaque numbers, dates and whether each was verified), your XP and achievements, the walk
+you are on and its current stop, and a few app settings are saved on your iPhone only. We cannot see them. Deleting the app deletes them, and &ldquo;Reset my
 progress&rdquo; in About clears them. If you back up your iPhone, for example to iCloud, Apple may include them in that
 backup.</p>
 
@@ -99,9 +99,9 @@ has the link can load that collection. If you choose Save Image, iOS asks for pe
 The app cannot see your other photos.</p>
 
 <h2>Links that leave the app</h2>
-<p>Links such as Wikipedia, Google Maps directions, OpenPlaques and licences open in your browser or
+<p>Links such as Wikipedia, Apple Maps directions, OpenPlaques and licences open in your browser or
 another app when you tap them. Those services then have their own privacy policies. A directions link contains the
-plaque's or the walk's location, not yours.</p>
+plaque's location, not yours.</p>
 
 <h2>Apple</h2>
 <p>Apple handles your download under its own privacy policy. If you have agreed to share analytics with app
@@ -144,7 +144,7 @@ London only.</p>
 you can still mark it as seen.</p>
 <h3>Does the app work offline?</h3>
 <p>Yes. The map, plaques and walks are inside the app. Only links to other sites, such as Wikipedia and
-directions, need a connection.</p>
+directions in Apple Maps, need a connection.</p>
 <h3>How do I move my collection to a new iPhone?</h3>
 <p>In My London, tap Move to another device, copy the link and send it to yourself. On the new iPhone, open My London, choose
 &ldquo;Bring a collection here&rdquo; and paste the link. Do this before you delete the app: deleting it deletes your

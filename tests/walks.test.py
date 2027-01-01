@@ -138,10 +138,10 @@ def page_checks():
         check(f"page {s}: start, finish, transport and every note are in the HTML",
               all(t in page for t in (*ENDS[s], w["start"]["travel"], w["finish"]["travel"], *w["good_to_know"], w["intro"])))
         check(f"page {s}: canonical address unchanged", f'<link rel="canonical" href="{gen.SITE}walks/{s}/">' in raw)
-        link = unquote(re.search(r'href="(https://www\.google\.com/maps/dir/[^"]+)"', page).group(1))
-        at = lambda i: f"{plaques[ORDER[s][i]]['lat']:.5f},{plaques[ORDER[s][i]]['lng']:.5f}"
-        check(f"page {s}: Google Maps link runs start to finish",
-              f"origin={at(0)}&" in link and f"destination={at(-1)}&" in link, link)
+        links = [unquote(x) for x in re.findall(r'href="(https://www\.google\.com/maps/dir/[^"]+)"', page)]
+        to = lambda i: f"https://www.google.com/maps/dir/?api=1&destination={plaques[i]['lat']:.5f},{plaques[i]['lng']:.5f}&travelmode=walking"
+        eq(f"page {s}: Google Maps links go to the start, then to each stop in order, with no waypoints to lose",
+           sorted(links), sorted([to(ORDER[s][0])] + [to(i) for i in ORDER[s]]))
         check(f"page {s}: no trace of the old estimate", "straight line" not in page and "street layout" not in page)
         check(f"index: {s} shows its facts and where it starts",
               gen.walk_summary(w) in index and f"Starts near {w['start']['near']}" in index)
@@ -159,7 +159,8 @@ READ = r"""(() => { const b = document.querySelector('#walks-body'), t = e => (e
     rows: [...b.querySelectorAll('.walk-route .walk-stop')].map(r => [t(r.querySelector('.walk-stop-num')), r.dataset.id, r.classList.contains('done')]),
     route: b.querySelector('[data-act=route]').href,
     wide: root.scrollWidth - root.clientWidth,
-    off: [...b.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < root.getBoundingClientRect().left - .5 || r.right > root.getBoundingClientRect().right + .5); }).length,
+    // The route map clips its own tiles; the map itself is still measured.
+    off: [...b.querySelectorAll('*')].filter(e => !e.parentElement.closest('.walk-route-map')).filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < root.getBoundingClientRect().left - .5 || r.right > root.getBoundingClientRect().right + .5); }).length,
     clipped: [...b.querySelectorAll('.walk-fact b, .walk-fact span, .walk-ends > span, .walk-practical dd')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(t),
     summary: b.querySelector('.walk-practical summary').getBoundingClientRect().height,
     screens: (d.getBoundingClientRect().top + root.scrollTop) / innerHeight }; })()"""
@@ -198,7 +199,7 @@ def app_checks(chrome, base):
         boot([ORDER[s][2]], target=f"{url}?walk={s}")               # the public pages link here
         m = chrome.evaluate(READ)
         eq(f"app {s}: list numbers follow the walk (stop 3 found)", m["rows"],
-           [["" if i == 2 else str(i + 1), pid, i == 2] for i, pid in enumerate(ORDER[s])])
+           [[str(i + 1), pid, i == 2] for i, pid in enumerate(ORDER[s])])
         eq(f"app {s}: the card opens at stop 1", m["card"], [f"Stop 1 of {n}", ORDER[s][0]])
         eq(f"app {s}: headline facts", m["facts"], [f"{FACTS[s][1]}{n} plaques", FACTS[s][2].replace(" w", "w"),
                                                   FACTS[s][3].replace("Allow ", "") + "to allow"])
@@ -206,8 +207,8 @@ def app_checks(chrome, base):
             t in m["practical"] for t in (*ENDS[s], w["start"]["travel"], w["finish"]["travel"], *w["good_to_know"])), m["practical"])
         chrome.evaluate("document.querySelector('#walks-body [data-act=start]').click()")
         time.sleep(.3)
-        panel = chrome.evaluate("[...document.querySelectorAll('#map-panel .mp-item')].map(e => [e.querySelector('.mp-rank').textContent.trim(), e.dataset.panelId])")
-        eq(f"app {s}: the list beside the map uses the walk's numbers", panel, [[str(i + 1), p] for i, p in enumerate(ORDER[s])])
+        panel = chrome.evaluate("[...document.querySelectorAll('#walk-mode .wm-row')].map(e => [e.querySelector('.walk-stop-num').textContent.trim(), e.querySelector('.wm-row-name').textContent])")
+        eq(f"app {s}: the list beside the map uses the walk's numbers", panel, [[str(i + 1), plaques[p]["title"]] for i, p in enumerate(ORDER[s])])
         for i in (0, n - 1):
             chrome.evaluate(f"__lu.open('{ORDER[s][i]}')")
             check(f"app {s}: plaque card says stop {i + 1}", f"Stop {i + 1} of {n}" in

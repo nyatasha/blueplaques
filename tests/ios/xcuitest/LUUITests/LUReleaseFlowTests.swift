@@ -11,7 +11,7 @@ import XCTest
 ///       100 m) offers only "Mark as seen" → My London totals → terminate.
 ///   R2  relaunch → My London totals unchanged → the plaque shows
 ///       "Found · verified" and its collected date.
-///   R3  outbound links (Wikipedia, Directions) leave the app for Safari and
+///   R3  outbound links leave the app, Wikipedia for Safari and Directions for Apple Maps, and
 ///       the app keeps its place.
 ///
 /// Expected values arrive in LU_RELEASE, computed by the runner from the data
@@ -274,7 +274,8 @@ extension LUUITests {
         let app = launch()
         let web = waitBoot(app)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        for (label, op) in [("Wikipedia", "=="), ("Directions", "CONTAINS")] {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        for (label, op, other, name) in [("Wikipedia", "==", safari, "Safari"), ("Directions", "CONTAINS", maps, "Apple Maps")] {
             relOpen(app, web, e.first.query, e.first.title)
             // The links row is in the sheet body: expand the sheet, then bring
             // the link up as a thumb would (Session 6: not hittable at peek).
@@ -295,9 +296,9 @@ extension LUUITests {
             check("\(label) link in the sheet", link.exists && link.isHittable,
                   link.exists ? "\(link.label) \(frameText(link.frame)) hittable=\(link.isHittable)" : "missing")
             link.tap()
-            let left = safari.wait(for: .runningForeground, timeout: 20)
-            check("\(label) opens in Safari, outside the app", left, "safari state=\(safari.state.rawValue)")
-            screen("R3-\(label)-in-safari")
+            let left = other.wait(for: .runningForeground, timeout: 20)
+            check("\(label) opens in \(name), outside the app", left, "\(name) state=\(other.state.rawValue)")
+            screen("R3-\(label)-outside")
             app.activate()
             check("\(label): back in the app, still on the plaque",
                   app.wait(for: .runningForeground, timeout: 10) &&

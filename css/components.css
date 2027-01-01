@@ -285,7 +285,7 @@
 }
 .pq-collection .bar { margin-top: var(--sp-3); }
 
-.pq-actions { display: flex; gap: var(--sp-2); }
+.pq-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }   /* wraps at large text sizes */
 .pq-actions .btn { flex: 1; }
 
 .pq-verify-note {
@@ -1239,7 +1239,7 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 /* Wider desktops get a roomier panel */
 @media (min-width: 1400px) { :root { --panel-w: 440px; } }
 
-/* ── Walk route overview (iOS app, LU_ENV.walkRouteMap; js/walk-route-map.js) ── */
+/* ── Walk route overview (js/walk-route-map.js) and markers (js/route-layer.js) ── */
 .walk-overview { margin-top: var(--sp-5); }
 .walk-overview-head h2 { margin: 0; }
 .walk-route-frame {
@@ -1265,9 +1265,17 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   font-size: 11px; font-weight: 750; color: #fff; margin-left: 4px;
 }
-.route-key-line { display: inline-block; width: 22px; height: 4px; border-radius: 2px; background: #1C2556; margin-left: 8px; }
+.route-key-line { display: inline-block; width: 30px; height: 4px; margin-left: 8px;
+  background: repeating-linear-gradient(90deg, #1C2556 0 7px, transparent 7px 11px); }
+.route-key-found {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  margin-left: 4px; background: var(--positive); color: #fff;
+}
+.route-key-found svg { width: 12px; height: 12px; }
 
 .route-pin-wrap { background: none; border: 0; }
+/* The cluster plugin slides every marker while it regroups; a walk's stops are where they are at once. */
+.leaflet-cluster-anim:not(.leaflet-zoom-anim) .route-pin-wrap { transition: none !important; }
 .route-pin {
   position: relative;
   box-sizing: border-box; display: grid; place-items: center;
@@ -1291,7 +1299,27 @@ body[data-tab="mylondon"] #map-empty { display: none; }
 }
 .route-pin-tag-start { background: #1C2556; }
 .route-pin-tag-finish { background: #1C2556; }
-.route-pin-wrap.selected .route-pin { transform: scale(1.22); box-shadow: 0 0 0 4px var(--amber), 0 2px 6px rgba(20,32,43,.4); }
+/* The selected stop: a third larger, with a white gap, an amber ring and a dark edge. */
+.route-pin-wrap.selected .route-pin {
+  transform: scale(1.3);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--amber), 0 0 0 6px rgba(20,32,43,.55), 0 3px 8px rgba(20,32,43,.4);
+}
+.route-pin-wrap.selected .route-pin-tag { top: -28px; }
+.route-pin-tag.tag-bottom { top: auto; bottom: -22px; }
+.route-pin-wrap.selected .tag-bottom { top: auto; bottom: -32px; }
+.route-pin-tag.tag-left, .route-pin-tag.tag-right { top: 50%; transform: translateY(-50%); }
+.route-pin-wrap.selected :is(.tag-left, .tag-right) { top: 50%; }
+.tag-left { left: auto; right: 34px; }
+.tag-right { left: 34px; }
+.route-pin-wrap.selected .tag-left { right: 42px; }
+.route-pin-wrap.selected .tag-right { left: 42px; }
+/* Found stops keep their number; the badge sits on the rim. */
+.route-pin-found {
+  position: absolute; right: -7px; bottom: -6px; width: 17px; height: 17px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--positive); color: #fff; box-shadow: 0 0 0 1.5px #fff;
+}
+.route-pin-found svg { width: 11px; height: 11px; }
+.route-pin-wrap.selected .route-pin-found { right: -14px; bottom: -13px; }
 .route-arrow-wrap { background: none; border: 0; pointer-events: none; }
 .route-arrow {
   display: block; width: 0; height: 0; margin: 2px 0 0 2.5px;
@@ -1310,3 +1338,157 @@ body[data-tab="mylondon"] #map-empty { display: none; }
   display: grid; place-items: center; background: var(--positive); color: #fff;
 }
 .walk-stop-found svg { width: 10px; height: 10px; }
+
+/* ── Starting, pausing and finishing a walk ────────────────────────────── */
+.walk-start { margin-bottom: var(--sp-5); }
+.walk-start-note { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-500); text-align: center; }
+.walk-done {
+  display: flex; gap: var(--sp-2); align-items: flex-start;
+  margin-bottom: var(--sp-3); padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--gold-100); color: var(--gold-900);
+  font-size: var(--fs-sm); line-height: 1.45;
+}
+.walk-done svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: 1px; }
+.walk-resume-card { margin: var(--sp-4) 0; }
+.walk-resume-name { margin-top: 2px; font-family: var(--font-serif); font-size: var(--fs-md); font-weight: 600; }
+.walk-resume-sub { margin-top: 2px; font-size: var(--fs-sm); color: var(--ink-600); }
+.walk-resume-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.walk-resume-acts .btn-primary { flex: 1 1 auto; }
+#walks-body .btn-block + .btn-block, #walks-body .btn-block + .walk-note { margin-top: var(--sp-2); }
+.pq-walk-story { margin-bottom: var(--sp-4); font-size: var(--fs-base); line-height: 1.6; color: var(--ink-800); }
+.pq-continue { margin-top: var(--sp-2); }
+
+/* ── Active walk (js/walk-mode.js) ─────────────────────────────────────── */
+#walk-mode svg { flex-shrink: 0; }
+.wm-bar, .wm-panel { background: var(--ivory); }
+.wm-bar { display: flex; align-items: center; gap: var(--sp-3); }
+.wm-bar-main { flex: 1; min-width: 0; }
+.wm-title { font-family: var(--font-serif); font-size: var(--fs-md); font-weight: 600; line-height: 1.2; }
+.wm-progress {
+  display: flex; align-items: center; gap: 4px; margin-top: 1px;
+  font-size: var(--fs-sm); color: var(--ink-600); font-variant-numeric: tabular-nums;
+}
+.wm-progress svg { width: 14px; height: 14px; color: var(--gold-700); }
+.wm-leave { padding: 0 var(--sp-4); }
+.wm-panel { display: flex; flex-direction: column; }
+.wm-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.wm-scroll:focus { outline: none; }
+.wm-stop { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.wm-num {
+  flex-shrink: 0; width: 36px; height: 36px; display: grid; place-items: center;
+  border: 3px solid #1C2556; border-radius: 50%; background: #fff; color: #1C2556;
+  font-size: 16px; font-weight: 800;
+}
+.wm-num.start, .wm-num.finish { background: #1C2556; color: #fff; }
+.wm-num.finish { border-radius: 9px; }
+.wm-stop-main { flex: 1; min-width: 0; }
+.wm-count { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.wm-name { font-family: var(--font-serif); font-size: var(--fs-md); font-weight: 600; line-height: 1.25; }
+.wm-addr { margin-top: 1px; font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-600); overflow-wrap: anywhere; }
+.wm-dist { white-space: nowrap; }
+.wm-details { padding: 0 var(--sp-2); margin-right: calc(-1 * var(--sp-2)); font-size: var(--fs-sm); }
+.wm-note {
+  display: flex; gap: var(--sp-2); margin-top: var(--sp-3); padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--blue-050); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-800);
+}
+.wm-note svg { width: 16px; height: 16px; margin-top: 2px; color: var(--blue); }
+.wm-scroll .walk-done { margin: var(--sp-3) 0 0; }
+.wm-story { margin-top: var(--sp-3); font-size: var(--fs-sm); line-height: 1.55; color: var(--ink-800); }
+.wm-list { list-style: none; margin: var(--sp-3) 0; }
+.wm-row {
+  display: flex; align-items: flex-start; gap: var(--sp-3); width: 100%; min-height: var(--tap);
+  padding: 9px var(--sp-2); border-radius: var(--r-md); text-align: left;
+}
+.wm-row:hover { background: var(--ivory-2); }
+.wm-row.done .walk-stop-num { background: #E4F1EA; color: var(--positive); }
+.wm-row.selected { background: #fff; box-shadow: inset 0 0 0 2px #1C2556; }
+.wm-row.selected .walk-stop-num { background: #1C2556; color: #fff; }
+.wm-row-main { flex: 1; min-width: 0; }
+.wm-row-name { display: block; font-size: var(--fs-sm); font-weight: 650; }
+.wm-row-sub { display: block; font-size: var(--fs-xs); line-height: 1.4; color: var(--ink-500); }
+.wm-row-next { display: inline-block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--blue); }
+.wm-help { margin: var(--sp-3) 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--ink-500); }
+/* Two columns, wrapping labels: at large text sizes buttons grow taller, never off the screen. */
+.wm-acts, .wm-nav { display: grid; gap: var(--sp-2); }
+.wm-acts { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.wm-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--sp-2); }
+.wm-foot .btn { padding: 2px var(--sp-2); white-space: normal; line-height: 1.15; text-align: center; font-size: var(--fs-sm); gap: 6px; }
+.wm-foot .btn svg { width: 16px; height: 16px; }
+.wm-foot .btn-primary { font-size: var(--fs-base); }
+.wm-foot { container-type: inline-size; }
+@container (max-width: 20em) { .wm-nav svg { display: none; } }   /* larger text: the words need the room */
+.wm-dir span { text-align: left; }
+.wm-dir small { display: block; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-500); }
+
+/* The saved walk, offered on the map. */
+#walk-resume { text-align: left; gap: var(--sp-3); background: var(--white); color: var(--ink); box-shadow: var(--sh-2); white-space: normal; }
+#walk-resume svg { color: #1C2556; }
+#walk-resume b { display: block; font-size: var(--fs-sm); line-height: 1.25; }
+#walk-resume small { display: block; font-size: var(--fs-xs); line-height: 1.3; font-weight: 500; color: var(--ink-600); }
+
+body[data-route="on"] #map-count,
+body[data-walk-mode="on"] :is(#map-controls, #find-next, #map-count, #map-empty, #map-panel, #nearby) { display: none !important; }
+body:not([data-tab="map"]) :is(#walk-mode, #walk-resume) { display: none; }
+
+@media (max-width: 899px) {
+  body[data-walk-mode="on"][data-tab="map"] #brandbar { display: none; }
+  /* The plaque card takes the panel's place while it is open. */
+  body[data-plaque="open"] :is(#walk-mode .wm-panel, #walk-resume) { display: none; }
+  .wm-bar {
+    position: fixed; z-index: var(--z-mapui);
+    top: calc(var(--safe-t) + var(--sp-2)); left: calc(var(--safe-l) + var(--sp-3)); right: calc(var(--safe-r) + var(--sp-3));
+    padding: 6px 6px 6px var(--sp-4); border-radius: var(--r-xl); box-shadow: var(--sh-2);
+  }
+  .wm-panel {
+    position: fixed; z-index: var(--z-mapui);
+    left: 0; right: 0; bottom: calc(var(--safe-b) + var(--nav-h));
+    max-height: min(56dvh, 480px);
+    padding: var(--sp-3) var(--sp-4) var(--sp-2);
+    border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--sh-3);
+  }
+  .wm-panel[data-open="true"] { max-height: 76dvh; }
+  /* Large text on a small phone: the stop scrolls in a shorter panel, so some map is left. */
+  [data-tight="true"] .wm-panel[data-open="false"] { max-height: 45dvh; padding-top: var(--sp-2); }
+  /* A note just earned is read before the map is needed again. */
+  #walk-mode .wm-panel[data-open="false"][data-note="true"] { max-height: 66dvh; }
+  [data-tight="true"] .wm-title { font-size: var(--fs-sm); }
+  [data-tight="true"] .wm-bar { padding: 2px 4px 2px var(--sp-4); }
+  [data-tight="true"] .wm-foot { padding-top: var(--sp-2); }
+  [data-tight="true"] .wm-dir small { display: none; }      /* still said in the button's label and under All stops */
+  .wm-panel[data-open="false"] .wm-more { display: none; }
+  .wm-foot { padding-top: var(--sp-3); }
+  body[data-walk-mode="on"] #map-actions { bottom: calc(var(--safe-b) + var(--nav-h) + var(--wm-panel-h, 200px) + 30px); }
+  body[data-walk-mode="on"] #map .leaflet-bottom.leaflet-right {
+    margin-bottom: calc(var(--safe-b) + var(--nav-h) + var(--wm-panel-h, 200px)); }
+  body[data-walk-mode="on"][data-tab="map"]:not([data-plaque="open"]) #toasts { top: calc(var(--safe-t) + var(--wm-bar-h, 56px) + var(--sp-4)); }
+
+  #walk-resume {
+    position: fixed; z-index: var(--z-mapui); left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--safe-b) + var(--nav-h) + 78px);
+    width: max-content; max-width: calc(100vw - var(--sp-6)); min-height: 3.1rem; padding: 6px var(--sp-5) 6px var(--sp-4);
+  }
+  body[data-resume="on"] #map-actions { bottom: calc(var(--safe-b) + var(--nav-h) + 96px + 3.6rem); }
+  body[data-resume="on"] #map-count { bottom: calc(var(--safe-b) + var(--nav-h) + 100px + 3.6rem); }
+}
+/* A phone held sideways: the panel stands at the side, so the map keeps its height. */
+@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+  #walk-mode .wm-panel[data-open][data-note] {
+    right: auto; top: 0; width: min(46vw, 330px); max-height: none; padding-left: calc(var(--safe-l) + var(--sp-4));
+    border-radius: 0 var(--r-xl) 0 0; justify-content: space-between;
+  }
+  .wm-bar { left: calc(min(46vw, 330px) + var(--sp-3)); }
+  body[data-walk-mode="on"][data-tab="map"]:not([data-plaque="open"]) #toasts {
+    left: calc(min(46vw, 330px) + var(--sp-3)); right: var(--sp-3); width: auto; transform: none; }
+  body[data-walk-mode="on"] #map-actions { bottom: calc(var(--safe-b) + var(--nav-h) + 30px); }
+  body[data-walk-mode="on"] #map .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--safe-b) + var(--nav-h)); }
+}
+@media (min-width: 900px) {
+  #walk-resume { margin: var(--sp-3) var(--sp-5) 0; min-height: 48px; box-shadow: inset 0 0 0 1px var(--ink-200); }
+  #walk-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .wm-bar { padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--ink-100); }
+  .wm-panel { flex: 1; min-height: 0; }
+  .wm-scroll { flex: 1; padding: var(--sp-4) var(--sp-5); }
+  .wm-foot { padding: var(--sp-3) var(--sp-5) var(--sp-4); border-top: 1px solid var(--ink-100); }
+  .wm-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wm-toggle { display: none; }
+}

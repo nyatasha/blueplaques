@@ -110,6 +110,7 @@ def main(mode, out):
             document.querySelector('#walks-body [data-act="back"]')?.click();
             document.querySelector('[data-walk="{WALK}"]').click();
             await new Promise(r => setTimeout(r, 300));
+            document.querySelector('#walk-step [data-act="step-next"]').click();   // a walk's page opens at the first stop still to find
             document.querySelector('#walk-step').scrollIntoView({{block: 'start'}});
         }})()""", True)
         time.sleep(0.6)

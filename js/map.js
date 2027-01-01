@@ -13,6 +13,7 @@ import { distanceMetres } from './geo.js';
 import { walkBySlug } from './walks.js';
 import { esc, qs } from './ui.js';
 import { trackEvent } from './analytics.js';
+import { createRouteLayer } from './route-layer.js';
 
 const CHECK_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5 10 17l8.5-9.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -45,6 +46,9 @@ let reloadQueued = false;
 let afterLayers = [];
 /** The open plaque's id when it is on the map only because it is open. */
 let extraId = null;
+/** The walk drawn on this map (js/route-layer.js). While there is one, the catalogue's pins are off. */
+let route = null;
+let onRouteSelect = () => {};
 
 /* ── Icons ─────────────────────────────────────────────────────────────── */
 
@@ -184,15 +188,11 @@ export function initMap(handleSelect) {
     iconCreateFunction: clusterIcon,
     chunkedLoading: true,
     chunkProgress: (done, total) => {
-      if (done !== total) return;
-      layersReady = true;
-      if (reloadQueued) { reloadQueued = false; reloadLayers(); return; }
-      const waiting = afterLayers;
-      afterLayers = [];
-      waiting.forEach(fn => fn());
+      if (done === total) layersLoaded();
     },
   });
   map.addLayer(cluster);
+  route = createRouteLayer(map, { onSelect: i => onRouteSelect(i), edges: coveredEdges });
 
   map.on('zoomend', syncZoomClass);
   syncZoomClass();
@@ -307,6 +307,15 @@ export function applyFilters() {
   return visible;
 }
 
+/** Every marker is in the cluster group: run what was waiting, or a reload asked for meanwhile. */
+function layersLoaded() {
+  layersReady = true;
+  if (reloadQueued) { reloadQueued = false; reloadLayers(); return; }
+  const waiting = afterLayers;
+  afterLayers = [];
+  waiting.forEach(fn => fn());
+}
+
 /**
  * Replace the cluster group's markers with the filtered set.
  *
@@ -317,12 +326,15 @@ export function applyFilters() {
  */
 function reloadLayers() {
   if (!layersReady) { reloadQueued = true; return; }
-  const layers = [...visibleIds].map(id => markers.get(id));
+  // A walk on the map stands alone: its own numbered stops, and no clusters,
+  // whose counts read like stop numbers.
+  const layers = route.walk() ? [] : [...visibleIds].map(id => markers.get(id));
   // The open plaque stays on the map while its sheet is open, even when the
   // filters would hide it (collected under "uncollected", outside a walk).
-  extraId = selectedId && !visibleIds.has(selectedId) ? selectedId : null;
+  extraId = selectedId && !onRoute(selectedId) && (route.walk() || !visibleIds.has(selectedId)) ? selectedId : null;
   if (extraId) layers.push(markers.get(extraId));
   cluster.clearLayers();
+  if (!layers.length) { layersLoaded(); return; }
   layersReady = false;   // chunkProgress flips it back, possibly synchronously
   cluster.addLayers(layers.filter(Boolean));
 }
@@ -336,6 +348,34 @@ function whenLayersReady(fn) {
   if (layersReady) fn();
   else afterLayers.push(fn);
 }
+
+/* ── A walk on the map ─────────────────────────────────────────────────── */
+
+/** Is this plaque drawn as a stop of the walk on the map? */
+export const onRoute = id => !!route?.walk()?.ids.includes(id);
+
+/**
+ * Draw `walk` with stop `index` selected, or take the walk off with null.
+ * Returns true when the map changed hands, so the caller can re-apply the
+ * filters and fit the camera.
+ */
+export function showRoute(walk, index = 0, handleSelect = onRouteSelect) {
+  onRouteSelect = handleSelect;
+  const changed = (route.walk()?.slug ?? null) !== (walk?.slug ?? null);
+  if (changed) {
+    if (walk) route.draw(walk); else route.clear();
+    // Between whole zoom levels a route can fill the screen; the catalogue is
+    // drawn for whole ones.
+    map.options.zoomSnap = walk ? 0.25 : 1;
+    if (!walk && map.getZoom() % 1) map.setZoom(Math.round(map.getZoom()), { animate: false });
+  } else if (walk) route.declutter();
+  if (walk) route.select(index, { pan: false });
+  return changed;
+}
+
+export const fitRoute = () => route.fit();
+export const selectRouteStop = (index, options) => route.select(index, options);
+export const routeState = () => route.state();
 
 /* ── Marker state ──────────────────────────────────────────────────────── */
 
@@ -387,7 +427,7 @@ export function syncSelection() {
       extraId = null;
     }
     const open = selectedId && markers.get(selectedId);
-    if (open && !cluster.hasLayer(open)) {
+    if (open && !cluster.hasLayer(open) && !onRoute(selectedId)) {
       cluster.addLayer(open);
       extraId = selectedId;
     }
@@ -423,14 +463,21 @@ function coveredEdges() {
     if (actions) edges.left = Math.max(0, actions.right - box.left);
     return edges;
   }
-  const controls = shownRect('#map-controls');
+  const controls = shownRect('#map-controls') || shownRect('#walk-mode .wm-bar');
   if (controls) edges.top = Math.max(0, controls.bottom - box.top);
   // The sheet may still be sliding in, so measure where it will rest rather
   // than where its transform has it now.
   const sheet = qs('#sheet-plaque');
   const sheetTop = state.openPlaqueId && sheet ? window.innerHeight - sheet.offsetHeight : Infinity;
   const tabbar = shownRect('#tabbar');
-  const floor = Math.min(sheetTop, tabbar ? tabbar.top : Infinity);
+  // The walk panel lies along the bottom, or down the left on a phone held sideways.
+  const panel = shownRect('#walk-mode .wm-panel');
+  const beside = panel && panel.width < box.width * 0.6;
+  // A stop under the buttons at the side could be neither read nor tapped.
+  const actions = panel && shownRect('#map-actions');
+  if (actions) edges.right = Math.max(0, box.right - actions.left);
+  if (beside) edges.left = Math.max(0, panel.right - box.left);
+  const floor = Math.min(sheetTop, tabbar ? tabbar.top : Infinity, panel && !beside ? panel.top : Infinity);
   if (Number.isFinite(floor)) edges.bottom = Math.max(0, box.bottom - floor);
   return edges;
 }

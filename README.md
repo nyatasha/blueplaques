@@ -223,15 +223,32 @@ allow, which adds four minutes a plaque and rounds up to a quarter of an hour.
 says so. After editing the file, re-run `scripts/generate_seo_pages.py`.
 
 **Progress is the collection.** A walk's progress is how many of its stops are
-already collected — there is no walk-specific state, no walk XP and no schema
+already collected — there is no walk-specific progress, no walk XP and no schema
 change, so collecting a plaque anywhere moves every walk it belongs to, and a
 backup link carries walk progress without knowing walks exist.
 
-In the app, **Walks** is the second tab. *Start walk* clears the filters, sets
-`state.filters.walk` — the same mechanism themed collections use — and fits the
-camera to the stops; the stops themselves are ordinary markers, so there is no
-route layer to keep in step with the map. Each stop row opens the usual plaque
-sheet, and that sheet links back to any walk the plaque is on.
+In the app, **Walks** is the second tab. A walk's page opens with its route map:
+numbered stops joined by a dashed line (`js/route-layer.js`). The line shows the
+order of the stops, not the streets to take; no route geometry is bundled, and
+every screen that shows the line says what it means. Stops a few metres apart get
+side-by-side markers; the plaques' coordinates are never changed.
+
+*Start walk* opens the **active walk** (`js/walk-mode.js`): the main map with only
+this walk's stops, and a panel with the selected stop, *Mark as seen*, directions,
+Previous, Next and the full list. Stops can be visited in any order, and looking at
+one never collects it. *Leave* keeps your place, and **Continue walk** brings you
+back; *End walk* forgets it. Discoveries stay either way.
+
+**The walk in progress** is saved under its own key, `londonUncovered:walk:v1`, as
+`{version, walk, stop}`: a walk slug and a plaque id, never a location
+(`js/walk-session.js`). It is not part of the progress save or of backup links. A
+value that cannot be read is dropped and nothing else is affected.
+
+**Directions** go to one stop at a time, from wherever you are, in Google Maps on
+the website and Apple Maps in the iPhone app. A whole walk does not fit: Google Maps
+takes three waypoints in a mobile browser
+([documentation](https://developers.google.com/maps/documentation/urls/get-started),
+read 2027-01-01). They need a connection.
 
 Stop notes are hand-written to the same standard as the Iconic notes: each is
 supported by the plaque's own inscription or is not in dispute. Nothing about a
@@ -324,9 +341,9 @@ walks/chelsea-riverside/         → .../walks/chelsea-riverside/
 - Structured data is an `ItemList` whose elements point at the plaque pages, so
   the markup and the visible list say the same thing.
 - **Follow this walk on the map** points at `/?walk=<slug>`, which the app reads
-  on boot and opens on the Walks tab with the stops on the map.
-- **Open the route in Google Maps** is a keyless universal `maps/dir/` URL with
-  the intermediate stops as waypoints and `travelmode=walking`.
+  on boot and opens on that walk's page, without starting it.
+- **Directions**, to the start and to each stop, are keyless `maps/dir/` URLs with
+  one destination and `travelmode=walking`.
 - The 31 plaques that are stops on a walk link up to it from their own pages.
   The other 970 get no walk section rather than an empty heading.
 
@@ -375,6 +392,10 @@ js/
   themes.js                    themed collections, derived from the dataset
   walks.js                     curated walks: resolution, derived distance, progress
   walk-screen.js               Walks tab — the index and one walk in full
+  walk-route-map.js            the route map on a walk's page
+  route-layer.js               numbered stops and the dashed line, for both maps
+  walk-mode.js                 the active walk: bar, stop panel and list
+  walk-session.js              which walk is in progress and at which stop
   celebrate.js                 the Iconic collect moment
   share-card.js                canvas-rendered progress image
   install.js                   Add to Home Screen offer and detection

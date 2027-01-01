@@ -11,12 +11,13 @@
 
 import { VERIFY_RADIUS_M } from './config.js';
 import { state, isCollected, collectionEntry, progress, xpFor } from './state.js';
-import { distanceMetres, formatDistance, walkingMinutes, directionsUrl } from './geo.js';
+import { distanceMetres, formatDistance, walkingMinutes, directionsUrl, directionsApp } from './geo.js';
 import { esc, qs, on, delegate, fmtDate, fmtNumber } from './ui.js';
 import { icon, CATEGORY_ICON } from './icons.js';
 import { trackEvent } from './analytics.js';
 import { curatedNote, noteFor } from './celebrate.js';
-import { walksWithPlaque, walkProgress, formatWalkDistance, walkBySlug } from './walks.js';
+import { walksWithPlaque, walkProgress, formatWalkDistance, walkBySlug, nextToFind } from './walks.js';
+import { activeWalk } from './walk-mode.js';
 
 let sheet, actions = {}, currentId = null;
 
@@ -28,6 +29,9 @@ const FAME_BADGE = {
 function distanceTo(plaque) {
   return state.userPos ? distanceMetres(state.userPos, plaque) : null;
 }
+
+/** "Get directions" and "Directions" say which maps app they open. */
+const dirName = plaque => `Directions to ${esc(plaque.title)}. Opens ${directionsApp()}`;
 
 const isNearby = distance => distance !== null && distance <= VERIFY_RADIUS_M;
 
@@ -66,7 +70,7 @@ function actionsBlock(plaque, distance) {
           ${icon('check')} Found${entry?.verified ? ' · verified' : ''}
         </button>
         <a class="btn btn-secondary" href="${esc(directionsUrl(plaque))}"
-           target="_blank" rel="noopener" data-act="directions">${icon('navigate')} Directions</a>
+           target="_blank" rel="noopener" data-act="directions" aria-label="${dirName(plaque)}">${icon('navigate')} Directions</a>
       </div>
       ${entry?.collectedAt ? `<p class="pq-verify-note">Collected ${esc(fmtDate(entry.collectedAt))}</p>` : ''}`;
   }
@@ -89,7 +93,7 @@ function actionsBlock(plaque, distance) {
     return `
       <div class="pq-actions">
         <a class="btn btn-primary" href="${esc(directionsUrl(plaque))}" target="_blank"
-           rel="noopener" data-act="directions">${icon('navigate')} Get directions</a>
+           rel="noopener" data-act="directions" aria-label="${dirName(plaque)}">${icon('navigate')} Get directions</a>
         <button type="button" class="btn btn-secondary" data-act="collect">Mark as seen</button>
       </div>
       <p class="pq-verify-note">${esc(formatDistance(distance))} away · about ${walkingMinutes(distance)} min on foot</p>`;
@@ -99,7 +103,7 @@ function actionsBlock(plaque, distance) {
     <div class="pq-actions">
       <button type="button" class="btn btn-primary" data-act="collect" data-autofocus>Mark as seen</button>
       <a class="btn btn-secondary" href="${esc(directionsUrl(plaque))}" target="_blank"
-         rel="noopener" data-act="directions">${icon('navigate')} Directions</a>
+         rel="noopener" data-act="directions" aria-label="${dirName(plaque)}">${icon('navigate')} Directions</a>
     </div>
     <p class="pq-verify-note">
       <button type="button" class="btn-ghost btn-sm" data-act="use-location">
@@ -189,6 +193,22 @@ function walkStopBlock(plaque) {
     </nav>`;
 }
 
+/** The walk's own line about this stop, which the plaque's record does not carry. */
+function walkStoryBlock(plaque) {
+  const walk = state.walkStop && walkBySlug(state.walkStop.slug);
+  const stop = walk?.stops[state.walkStop.index];
+  return stop?.plaque.id === plaque.id && stop.note ? `<p class="pq-walk-story">${esc(stop.note)}</p>` : '';
+}
+
+/** On the walk being followed, a found stop's card leads on to the next one to find. */
+function continueBlock(plaque) {
+  const walk = activeWalk();
+  if (!walk || !isCollected(plaque.id) || !walk.ids.includes(plaque.id)) return '';
+  const next = nextToFind(walk, walk.ids.indexOf(plaque.id));
+  return next < 0 ? '' : `<button type="button" class="btn btn-primary btn-block pq-continue" data-act="walk-continue" data-index="${next}">
+    ${icon('footsteps')} Continue to stop ${next + 1}</button>`;
+}
+
 function linksBlock(plaque) {
   const links = [];
   if (plaque.wikipedia) {
@@ -246,6 +266,7 @@ export function renderPlaqueSheet(id = currentId) {
       </p>
 
       ${noteBlock(plaque)}
+      ${walkStoryBlock(plaque)}
 
       ${plaque.inscription ? `<blockquote class="pq-inscription">${esc(plaque.inscription)}</blockquote>` : ''}
 
@@ -266,13 +287,16 @@ export function renderPlaqueSheet(id = currentId) {
     isTarget && !isCollected(plaque.id)
       ? `<button type="button" class="btn btn-ghost btn-block btn-sm" data-act="choose-another"
            style="margin-top:var(--sp-2)">${icon('refresh')} Choose another</button>`
-      : '');
+      : '') + continueBlock(plaque);
 }
 
 export function openPlaque(id, { expand = false } = {}) {
   renderPlaqueSheet(id);
   sheet.open(expand ? 'full' : 'peek');
 }
+
+/** How far down a phone screen a notice reaches over an open card; they take turns there (js/ui.js). */
+const NOTICES_PX = 120;
 
 /** Bring a just-earned note into view: expand the open card and scroll to it. */
 export function revealNote() {
@@ -281,7 +305,10 @@ export function revealNote() {
   const note = qs('.pq-note', body);
   if (!note) return;
   const at = note.getBoundingClientRect(), view = body.getBoundingClientRect();
-  if (at.top < view.top || at.bottom > view.bottom) body.scrollTop += at.top - view.top - 12;
+  // A notice sits at the top of a phone screen: rest the note below it.
+  const top = window.matchMedia('(min-width: 900px)').matches ? view.top + 12
+    : Math.min(Math.max(view.top + 12, NOTICES_PX), Math.max(view.top + 12, view.bottom - at.height - 12));
+  if (at.top < top || at.bottom > view.bottom) body.scrollTop += at.top - top;
 }
 
 export const currentPlaqueId = () => currentId;
@@ -305,6 +332,7 @@ export function initPlaqueSheet(sheetInstance, handlers) {
       case 'walk-prev':     actions.onWalkStep(-1); break;
       case 'walk-next':     actions.onWalkStep(1); break;
       case 'walk-back':     actions.onBackToWalk(); break;
+      case 'walk-continue': actions.onContinueWalk(Number(node.dataset.index)); break;
       default: break;
     }
   });

@@ -13,6 +13,7 @@
 		A1000000000000000000B0C1 /* LUOfflineMapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0C1 /* LUOfflineMapTests.swift */; };
 		A1000000000000000000B0D1 /* LUWalkRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0D1 /* LUWalkRouteTests.swift */; };
 		A1000000000000000000B0E1 /* LUUpgradeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0E1 /* LUUpgradeTests.swift */; };
+		A1000000000000000000B0A7 /* LUActiveWalkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A7 /* LUActiveWalkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		A1000000000000000000F0C1 /* LUOfflineMapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUOfflineMapTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000F0D1 /* LUWalkRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUWalkRouteTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000F0E1 /* LUUpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUUpgradeTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A7 /* LUActiveWalkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUActiveWalkTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000F002 /* LUUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LUUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -53,6 +55,7 @@
 				A1000000000000000000F0C1 /* LUOfflineMapTests.swift */,
 				A1000000000000000000F0D1 /* LUWalkRouteTests.swift */,
 				A1000000000000000000F0E1 /* LUUpgradeTests.swift */,
+				A1000000000000000000F0A7 /* LUActiveWalkTests.swift */,
 			);
 			path = LUUITests;
 			sourceTree = "<group>";
@@ -123,6 +126,7 @@
 				A1000000000000000000B0C1 /* LUOfflineMapTests.swift in Sources */,
 				A1000000000000000000B0D1 /* LUWalkRouteTests.swift in Sources */,
 				A1000000000000000000B0E1 /* LUUpgradeTests.swift in Sources */,
+				A1000000000000000000B0A7 /* LUActiveWalkTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

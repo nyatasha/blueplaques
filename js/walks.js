@@ -11,8 +11,9 @@
  * The same derivation lives in scripts/generate_seo_pages.py, which writes the
  * crawlable half of the same walk; tests/walks.test.py asserts the two agree.
  *
- * No new persisted state: progress along a walk is simply how many of its
- * stops are in the collection.
+ * Progress along a walk is simply how many of its stops are in the collection.
+ * The one thing saved about a walk, the stop somebody had reached, is in
+ * js/walk-session.js.
  */
 
 import { WALK_METRES_PER_MIN } from './config.js';
@@ -138,30 +139,15 @@ export const walkFacts = walk => [
   `${walk.minutes} min walking`, `Allow ${formatDuration(walk.visitMinutes)}`];
 
 /**
- * One tap to walking directions for the whole route.
- *
- * Google Maps' universal URL takes an origin, a destination and up to eight
- * intermediate waypoints without any key, and `travelmode=walking` makes it
- * route on foot. On iOS the link opens the Google Maps app when it is
- * installed and the web map when it is not, which is the same behaviour the
- * single-plaque directions link already has (geo.js).
+ * The next stop still to find after stop `from` (0-based; -1 to start from the
+ * top), going round to the beginning of the walk; -1 when none is left. A
+ * suggestion only: a walk can be followed in any order.
  */
-export function routeDirectionsUrl(walk, { from = 0 } = {}) {
-  const points = walk.stops.slice(from).map(s => `${s.plaque.lat},${s.plaque.lng}`);
-  if (!points.length) return '';
-  const origin = points[0];
-  const destination = points[points.length - 1];
-  const waypoints = points.slice(1, -1);
-  // Built by hand rather than with URLSearchParams: the pipe between waypoints
-  // is what Google's format wants literally, and encoding each part separately
-  // is also what geo.js does for the single-plaque link.
-  const query = [
-    'api=1',
-    `origin=${encodeURIComponent(origin)}`,
-    `destination=${encodeURIComponent(destination)}`,
-    ...(waypoints.length
-      ? [`waypoints=${waypoints.map(encodeURIComponent).join('|')}`] : []),
-    'travelmode=walking',
-  ].join('&');
-  return `https://www.google.com/maps/dir/?${query}`;
+export function nextToFind(walk, from) {
+  const n = walk.ids.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (from + k + n) % n;
+    if (i !== from && !isCollected(walk.ids[i])) return i;
+  }
+  return -1;
 }

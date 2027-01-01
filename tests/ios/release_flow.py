@@ -23,7 +23,7 @@ makes the taps a person would make:
   R6  (runs before R3) share picture → iOS share sheet → Save Image → the photo
       permission → still running; the backup link is a public https address;
       sharing a link opens the share sheet.
-  R3  Wikipedia and Directions open in Safari; the app keeps its place.
+  R3  Wikipedia opens in Safari and Directions in Apple Maps; the app keeps its place.
   R4  About tells the app's privacy facts, licences list every shipped notice,
       the privacy policy and support pages open offline,
       and the app stays portrait when the phone turns.

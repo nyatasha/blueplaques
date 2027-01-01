@@ -69,10 +69,23 @@ export function fmtDate(iso) {
 
 const TOAST_MS = 5200;
 const MAX_VISIBLE_TOASTS = 3;
+/** One at a time, for less long, where a stack would cover what was just earned. */
+const TURN_MS = 3000;
+let turns = [];
 
-export function toast({ eyebrow, title, desc, iconName = 'star', gold = true, onClick }) {
+/**
+ * On a phone, a plaque card or an active walk fills the lower part of the screen
+ * and the note just earned is right there. Three notices would reach down to it.
+ */
+const takeTurns = () => !window.matchMedia('(min-width: 900px)').matches
+  && (document.body.dataset.walkMode === 'on' || document.body.dataset.plaque === 'open');
+
+export function toast(notice) {
+  const { eyebrow, title, desc, iconName = 'star', gold = true, onClick } = notice;
   const host = qs('#toasts');
   if (!host) return;
+  const single = takeTurns();
+  if (single && host.children.length) { turns.push(notice); return; }
   const el = document.createElement(onClick ? 'button' : 'div');
   el.className = `toast${gold ? '' : ' plain'}`;
   if (onClick) el.type = 'button';
@@ -86,14 +99,18 @@ export function toast({ eyebrow, title, desc, iconName = 'star', gold = true, on
   const dismiss = () => {
     if (!el.isConnected) return;
     el.classList.add('leaving');
-    setTimeout(() => el.remove(), 300);
+    setTimeout(() => {
+      el.remove();
+      const next = turns.shift();
+      if (next) toast(next);
+    }, 300);
   };
   if (onClick) el.addEventListener('click', () => { onClick(); dismiss(); });
   host.appendChild(el);
   // Cap the stack: several quick collects, or a quest and an achievement
   // landing together, must never wall off the map behind notifications.
   while (host.children.length > MAX_VISIBLE_TOASTS) host.firstElementChild.remove();
-  setTimeout(dismiss, TOAST_MS);
+  setTimeout(dismiss, single ? TURN_MS : TOAST_MS);
 }
 
 /** The brief "+50 XP" flourish after a collect (PRD §32, §59). */
