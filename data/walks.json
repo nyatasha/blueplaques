@@ -1,46 +1,67 @@
 {
-  "_comment": "Curated self-guided walks. Hand-authored, but only stop ids and prose live here: distance, walking time and stop count are derived from the dataset at build and run time (scripts/generate_seo_pages.py and js/walks.js share the same formula), so they cannot drift from the plaques. Every id must exist in data/plaques.geojson; tests/seo.test.py enforces that. Stops are listed in walking order.",
+  "_comment": "Curated self-guided walks. Hand-authored. Stops are listed in walking order and every id must exist in data/plaques.geojson. legMetres is the walking distance from the previous stop, rounded to 10 m, from pedestrian routing on OpenStreetMap data (December 2026); it belongs to that pair of stops, so re-route it whenever the order changes. Total distance, walking time and visit time are derived from it by js/walks.js and scripts/generate_seo_pages.py, which share one set of rules. scripts/validate_walks.py and tests/walks.test.py check all of this.",
   "walks": [
     {
       "slug": "bloomsbury-writers",
       "name": "Bloomsbury Writers & Thinkers",
       "area": "Bloomsbury & Fitzrovia, WC1",
       "icon": "book",
-      "tagline": "Dickens, Darwin and the Bloomsbury Group in one square mile.",
-      "intro": "Bloomsbury has one of London's richest clusters of blue plaques, and they are almost all people who wrote, argued or discovered something. This walk starts at the Doughty Street house where Charles Dickens wrote Oliver Twist, crosses to the Gower Street terrace where the Pre-Raphaelite Brotherhood was founded, runs through the Georgian squares the Bloomsbury Group made their own, and ends at the Fitzroy Square house where Virginia Woolf began her first novel. Charles Darwin's site, where he worked on the results of the Beagle voyage, is on the way.",
-      "startHint": "Start at Russell Square or Chancery Lane; finish at Warren Street.",
+      "tagline": "From Dickens's front door to Virginia Woolf's, by way of the Bloomsbury Group.",
+      "intro": "The Bloomsbury Group began as Thursday evenings of talk at 46 Gordon Square, and carried on at 29 Fitzroy Square. This walk visits both houses. It sets out from the home where Charles Dickens wrote Oliver Twist, then meets people who broke with convention in their own ways: a suffrage leader, the young men who founded the Pre-Raphaelite Brotherhood, and Charles Darwin, not long back from the Beagle voyage. It ends where Virginia Woolf began her first novel.",
+      "shape": "One way",
+      "start": {
+        "at": "48 Doughty Street",
+        "near": "Russell Square Underground",
+        "travel": "Russell Square Underground is about 10 minutes' walk away."
+      },
+      "finish": {
+        "at": "29 Fitzroy Square",
+        "near": "Warren Street Underground",
+        "travel": "Great Portland Street and Warren Street Underground are both about 5 minutes' walk away."
+      },
+      "goodToKnow": [
+        "The first leg is much the longest: about 1.2 km, or 15 minutes, by way of Russell Square. After that the stops come more quickly.",
+        "Gentle ground on ordinary pavements, with several busy roads to cross."
+      ],
       "stops": [
         {
           "id": "426",
-          "note": "Dickens lived here from 1837 to 1839 and wrote Oliver Twist and Nicholas Nickleby in the house. It is one of the very few of his London homes still standing, and is now the Charles Dickens Museum."
+          "note": "Dickens lived here from 1837 to 1839 and wrote Oliver Twist and Nicholas Nickleby in the house. It is one of the very few of his London homes still standing, and is now the Charles Dickens Museum. Next comes the longest stretch of the walk, past Russell Square."
         },
         {
           "id": "186",
-          "note": "The leader of the constitutional suffrage campaign lived and died in this house — she was president of the National Union of Women's Suffrage Societies from 1907 to 1919, and saw the first women win the vote in 1918."
+          "legMetres": 1230,
+          "note": "Fawcett led the constitutional campaign for votes for women, and was president of the National Union of Women's Suffrage Societies from 1907 to 1919. She saw the first women win the vote in 1918, and lived and died in this house."
         },
         {
           "id": "664",
-          "note": "Not a person but a moment: seven young men founded the Pre-Raphaelite Brotherhood in this house in 1848, a few doors from Fawcett's."
+          "legMetres": 70,
+          "note": "Not a person but a moment. In 1848, a few doors from Fawcett's, seven young men founded the Pre-Raphaelite Brotherhood in this house. One of them was Dante Gabriel Rossetti. His sister is your next stop."
         },
         {
           "id": "577",
-          "note": "The poet of Goblin Market lived and died on Torrington Square — her brother Dante Gabriel appears later on the Chelsea walk."
+          "legMetres": 470,
+          "note": "The poet of Goblin Market lived and died on Torrington Square. The house her brother Dante Gabriel later shared with Swinburne is on the Chelsea walk."
         },
         {
           "id": "161",
-          "note": "Strachey's Eminent Victorians made him famous and made Victorian biography impossible to write straight again. Gordon Square was the Bloomsbury Group's centre of gravity."
+          "legMetres": 150,
+          "note": "Strachey was one of the friends who came to the early Thursday evenings, a few doors along at number 46. His Eminent Victorians, published in 1918, made him famous and made it hard to write a reverent biography again."
         },
         {
           "id": "307",
-          "note": "Keynes lived at number 46 for thirty years, through the Versailles conference and the founding of the IMF, a few doors from Strachey."
+          "legMetres": 30,
+          "note": "This is where the Bloomsbury Group began. The Thursday evenings started here when it was home to Virginia Stephen, later Virginia Woolf, with her sister and brothers. Keynes, another of the friends, moved in later and stayed for thirty years, through the Versailles conference and the founding of the IMF."
         },
         {
           "id": "559",
-          "note": "Darwin lived on this site from 1838 to 1842, the years he worked up the Beagle findings and began to sketch out his theory of evolution. The house is gone; UCL's Biological Sciences building stands here."
+          "legMetres": 400,
+          "note": "An older revolution, between two Bloomsbury houses. Darwin lived on this site from 1838 to 1842, the years he worked up the Beagle findings and began to sketch out his theory of evolution. The house is gone; UCL's Biological Sciences building stands here."
         },
         {
           "id": "409",
-          "note": "Woolf lived here as Virginia Stephen from 1907 to 1911, before her marriage, and began her first novel here. The Bloomsbury Group's Thursday evenings started at 46 Gordon Square, then moved to this house with her."
+          "legMetres": 670,
+          "note": "When Virginia Stephen moved here in 1907, the Thursday evenings came with her. She stayed until 1911, before her marriage to Leonard Woolf. George Bernard Shaw, an earlier tenant, has a plaque here too. The walk began with a novelist making his name; it ends with another starting her first book."
         }
       ]
     },
@@ -49,41 +70,63 @@
       "name": "Chelsea Riverside",
       "area": "Chelsea, SW3 & SW10",
       "icon": "palette",
-      "tagline": "Oscar Wilde, Bob Marley and a mile of the Thames.",
-      "intro": "Cheyne Walk and the streets running off it hold one of the finest runs of plaques in London, and they sit almost in a straight line along the river. This walk covers a mile between Tite Street, where Oscar Wilde made his home in January 1885, and the far end of Cheyne Walk. On the way it passes the house where Bob Marley lived while recording Exodus, the Danvers Street home of penicillin's discoverer, and the stretch of riverfront that Whistler painted.",
-      "startHint": "Start near Sloane Square; finish near Chelsea Harbour or walk back along the Embankment.",
+      "tagline": "Writers, painters and Bob Marley, along a mile of the Thames.",
+      "intro": "Oscar Wilde's house in Tite Street. The garden where Rossetti kept a wombat. The home Bob Marley came back to while he was recording Exodus. This short walk follows the river past the homes of writers, painters and one great songwriter, along the stretch of Thames that Whistler painted. It ends with Sylvia Pankhurst, who trained as an artist while she was fighting for the vote.",
+      "shape": "One way",
+      "start": {
+        "at": "34 Tite Street",
+        "near": "Sloane Square Underground",
+        "travel": "Sloane Square Underground is about 12 minutes' walk away."
+      },
+      "finish": {
+        "at": "120 Cheyne Walk",
+        "near": "Battersea Bridge buses",
+        "travel": "Buses stop around Battersea Bridge, about 5 minutes back along Cheyne Walk. Imperial Wharf Overground is about 15 minutes' walk."
+      },
+      "goodToKnow": [
+        "Mostly level, but often beside busy roads. The riverside pavement west of Battersea Bridge is shared with cyclists.",
+        "Take care on the last leg. Stay on the pavements of Cheyne Walk and use the marked crossings: there are lights at Battersea Bridge and a zebra crossing close to number 120. We have not yet checked this stretch on foot.",
+        "Some plaques may be set back behind front gardens. Please read them from the pavement."
+      ],
       "stops": [
         {
           "id": "287",
-          "note": "Wilde moved into this house, now numbered 34 Tite Street, in January 1885. He was arrested at the Cadogan Hotel in April 1895."
+          "note": "Wilde moved into this house, now numbered 34 Tite Street, in January 1885, and wrote The Picture of Dorian Gray and The Importance of Being Earnest here. He was arrested at the Cadogan Hotel in April 1895."
         },
         {
           "id": "63",
-          "note": "Mary Ann Evans moved into 4 Cheyne Walk in December 1880 and died three weeks later. The house looks straight out at the river."
+          "legMetres": 350,
+          "note": "George Eliot was the pen name of Mary Ann Evans. She moved into 4 Cheyne Walk in December 1880 and died three weeks later. The house looks straight out at the river."
         },
         {
           "id": "505",
-          "note": "One plaque, two poets: Dante Gabriel Rossetti and Algernon Charles Swinburne shared this house — Rossetti kept a menagerie in the garden, wombat included."
+          "legMetres": 120,
+          "note": "One plaque, two poets. Dante Gabriel Rossetti and Algernon Charles Swinburne shared this house, and Rossetti kept a menagerie in the garden, wombat included."
         },
         {
           "id": "52362",
-          "note": "Marley lived here in 1977 while the Wailers were in London recording Exodus and Kaya. The newest plaque on this walk, put up in 2019."
+          "legMetres": 230,
+          "note": "Marley lived here in 1977 while the Wailers were in London recording Exodus and Kaya. Many mornings began with football in Battersea Park, across the river. This is the newest plaque on the walk, put up in 2019."
         },
         {
           "id": "70",
-          "note": "Fleming discovered penicillin at St Mary's Hospital in 1928. His Chelsea home was here in Danvers Street, and he died at home in 1955."
+          "legMetres": 560,
+          "note": "A scientist among the artists. Fleming discovered penicillin at St Mary's Hospital in 1928. His Chelsea home was here in Danvers Street, and he died at home in 1955."
         },
         {
           "id": "380",
-          "note": "Gaskell was born at 93 Cheyne Walk in 1810. Her plaque is the oldest on this walk, put up in 1913."
+          "legMetres": 200,
+          "note": "The author of Cranford and North and South was born at 93 Cheyne Walk in 1810. Her plaque is the oldest on this walk, put up in 1913."
         },
         {
           "id": "203",
-          "note": "Whistler lived a few doors from Gaskell's birthplace, and the river outside is the one in his Nocturnes."
+          "legMetres": 20,
+          "note": "Whistler lived a few doors from Gaskell's birthplace. Look across to the water: this is the river in his Nocturnes, painted at dusk and after dark."
         },
         {
           "id": "473",
-          "note": "The most radical of the Pankhursts lived at the far end of Cheyne Walk — East End organiser and anti-fascist, who settled in Ethiopia in 1956 and was given a state funeral there."
+          "legMetres": 400,
+          "note": "Pankhurst trained as an artist, lived here from 1906 to 1909, and went to prison for the vote. The most radical of her family, she later organised in the East End, fought fascism and settled in Ethiopia, which gave her a state funeral. The painter J. M. W. Turner had lived next door: art and argument, side by side, at the end of the walk."
         }
       ]
     },
@@ -92,37 +135,58 @@
       "name": "Mayfair: Handel to Hendrix",
       "area": "Mayfair & St James's, W1 & SW1",
       "icon": "sparkle",
-      "tagline": "Two musicians, two centuries, one wall.",
-      "intro": "At 23 and 25 Brook Street, Jimi Hendrix and George Frideric Handel have neighbouring plaques on neighbouring houses — separated by one wall and about two hundred and forty-five years. It is the best single moment on the London plaque map, and it makes a good opening for a walk through Mayfair and St James's. From Brook Street this route runs south past Charles Rolls's Conduit Street showroom to the square where Ada Lovelace was living when she wrote about Babbage's engine, the house Chopin left for his last public performance, and the site of the house where Florence Nightingale spent her last forty-five years.",
-      "startHint": "Start at Bond Street; finish at Green Park or Hyde Park Corner.",
+      "tagline": "High society, bright inventions and two musicians either side of one wall.",
+      "intro": "Jimi Hendrix and George Frideric Handel were next-door neighbours, separated by one wall and about 245 years. This walk saves them for the end. It begins where Florence Nightingale campaigned from her bedroom, then calls on the dandy who changed how men dressed, the house Chopin left for his last public performance, the square where Ada Lovelace was living when she wrote about Babbage's engine, and the showroom where Charles Rolls sold motor cars.",
+      "shape": "One way",
+      "start": {
+        "at": "10 South Street",
+        "near": "Hyde Park Corner Underground",
+        "travel": "Hyde Park Corner Underground is about 10 minutes' walk away."
+      },
+      "finish": {
+        "at": "23 Brook Street",
+        "near": "Bond Street Underground",
+        "travel": "Oxford Circus Underground and Bond Street station are both under 10 minutes' walk away."
+      },
+      "goodToKnow": [
+        "Mostly level. The two longest legs, each a little under 1 km, cross Piccadilly: one to Chopin's house and one to Rolls's showroom.",
+        "Map routes between St James's Square and Conduit Street may use Princes Arcade, a private arcade that can be shut. Duke Street St James's runs alongside.",
+        "The walk ends at Handel Hendrix House, a museum. Check its website for opening times if you want to go in."
+      ],
       "stops": [
-        {
-          "id": "595",
-          "note": "Hendrix lived in the top-floor flat at number 23 in 1968 and 1969. He learned that Handel had lived next door, and bought his records. The flat is now part of Handel Hendrix House."
-        },
-        {
-          "id": "337",
-          "note": "Handel moved into number 25 in 1723, wrote Messiah here, and died in the house in 1759. Hendrix's flat was next door."
-        },
-        {
-          "id": "4866",
-          "note": "Rolls sold cars from this Conduit Street showroom from 1905, the year after he met Henry Royce. He was killed flying five years later — the first Briton to die in a powered aircraft."
-        },
-        {
-          "id": "599",
-          "note": "Byron's daughter lived in St James's Square. Her notes on Babbage's Analytical Engine, published in 1843, describe what is now read as the first computer program."
-        },
-        {
-          "id": "297",
-          "note": "Chopin left this house in 1848 to play at the Guildhall — his last public performance. He died in Paris the following year."
-        },
-        {
-          "id": "22",
-          "note": "Brummell helped set the pattern for the modern suit and, for a while, dictated what fashionable London wore. He died penniless in Caen."
-        },
         {
           "id": "6",
           "note": "Nightingale moved to a house on this site in 1865 and lived there until her death in 1910, running the campaign for army and hospital reform largely from her bedroom. The house was pulled down in 1929."
+        },
+        {
+          "id": "22",
+          "legMetres": 470,
+          "note": "The Prince of Wales is said to have called here most mornings to talk about clothes. Brummell swapped show for fine cloth and precise cutting, helped set the pattern for the modern suit, and died penniless in Caen."
+        },
+        {
+          "id": "297",
+          "legMetres": 970,
+          "note": "The first of three musicians on this walk. Chopin spent a few weeks here in the autumn of 1848, already very ill, and left this house to play at the Guildhall: his last public performance. He died in Paris the following year."
+        },
+        {
+          "id": "599",
+          "legMetres": 330,
+          "note": "Byron's daughter lived in St James's Square. Her notes on Babbage's Analytical Engine, published in 1843, describe what is now read as the first computer program."
+        },
+        {
+          "id": "4866",
+          "legMetres": 930,
+          "note": "From imagined machines to real ones. Rolls sold cars from this Conduit Street showroom from 1905, the year after he met Henry Royce. He was killed flying five years later, the first Briton to die in a powered aircraft."
+        },
+        {
+          "id": "337",
+          "legMetres": 400,
+          "note": "Handel moved into number 25 in 1723, wrote Messiah here, and died in the house in 1759. Before you go, look at the blue plaque next door."
+        },
+        {
+          "id": "595",
+          "legMetres": 10,
+          "note": "And here is the neighbour. Hendrix lived in the top-floor flat at number 23 in 1968 and 1969. He learned that Handel had lived next door, and bought his records. The flat is now part of Handel Hendrix House: two musicians who could never have met, sharing one museum."
         }
       ]
     },
@@ -131,41 +195,63 @@
       "name": "Hampstead Village",
       "area": "Hampstead, NW3",
       "icon": "map",
-      "tagline": "Painters and poets on the hill, ending at the Heath.",
-      "intro": "Hampstead was a village outside London when Keats and Constable lived here, and the street plan still is one — narrow, steep and walkable. This walk links eight plaques across the old village, from the house where Keats wrote Ode to a Nightingale to Well Walk, where Constable lived. It is the hilliest of these walks, and the Heath is at the end of it.",
-      "startHint": "Start at Hampstead Heath station; finish on Well Walk, a few minutes from the Heath itself.",
+      "tagline": "Downhill through the old village, from a painter's studio to Keats's garden.",
+      "intro": "In 1819 John Keats wrote Ode to a Nightingale in a garden at the foot of this hill. The walk ends there. It starts near the top, where the portrait painter George Romney turned a stable block into a studio, and winds down through village streets that have suited painters, poets and novelists ever since. On the way are Constable's view of St Paul's, a house where the surrealists gathered, and the flat Edith Sitwell left for Keats's own street.",
+      "shape": "One way",
+      "start": {
+        "at": "5 Holly Bush Hill",
+        "near": "Hampstead Underground",
+        "travel": "Hampstead Underground is about 5 minutes' walk away, uphill."
+      },
+      "finish": {
+        "at": "Keats House, Keats Grove",
+        "near": "Hampstead Heath Overground",
+        "travel": "Hampstead Heath Overground is about 5 minutes' walk away."
+      },
+      "goodToKnow": [
+        "After the short climb from the Tube, most of the walk is downhill. Some streets are steep.",
+        "The direct way to Constable's house goes down steps at Well Passage. On the map, staying on East Heath Road and turning into Well Walk avoids them and adds about 60 m.",
+        "The walk ends at Keats House, a museum. Check its website for opening times if you want to go in."
+      ],
       "stops": [
         {
-          "id": "469",
-          "note": "Keats lived here from 1818 to 1820 and wrote Ode to a Nightingale in the garden. The house is open as Keats House."
-        },
-        {
-          "id": "1758",
-          "note": "The Vogue photographer and war correspondent Lee Miller lived here with the surrealist Roland Penrose; Downshire Hill was a centre of British surrealism in the 1930s."
-        },
-        {
-          "id": "474",
-          "note": "Nicholson, the most rigorous of the British abstract painters, lived and died in Pilgrims Lane."
-        },
-        {
-          "id": "105",
-          "note": "Sitwell lived in a flat in Greenhill on Hampstead High Street — the poet whose Façade was set to music by William Walton."
-        },
-        {
           "id": "629",
-          "note": "Romney, the most fashionable portrait painter in England, bought a property on Holly Bush Hill in 1796 and made its stables into a house and studio, but left Hampstead in 1799."
+          "note": "Romney, the most fashionable portrait painter in England, bought a property on Holly Bush Hill in 1796 and made its stables into a house and studio. He left Hampstead only three years later, in 1799."
         },
         {
           "id": "231",
+          "legMetres": 150,
           "note": "Du Maurier drew for Punch and wrote Trilby, which gave English the word Svengali. His granddaughter Daphne wrote Rebecca."
         },
         {
           "id": "371",
-          "note": "Mansfield, who helped change the English short story, lived here with her husband, the critic John Middleton Murry. She died at thirty-four."
+          "legMetres": 450,
+          "note": "Mansfield, who helped change the English short story, lived here with her husband, the critic John Middleton Murry. She died at thirty-four. The Heath begins across the road."
         },
         {
           "id": "165",
+          "legMetres": 310,
           "note": "Constable settled on Well Walk in 1827 and delighted in the view of 'the dome of St Paul's in the air'. By then he had already made his famous studies of the skies over Hampstead."
+        },
+        {
+          "id": "105",
+          "legMetres": 480,
+          "note": "Sitwell became famous overnight in 1923, reciting Façade to William Walton's music from behind a curtain. She spent three of her last years in a flat in this block, then moved to Keats Grove in 1964. You are heading the same way."
+        },
+        {
+          "id": "474",
+          "legMetres": 310,
+          "note": "Nicholson, one of the leading British abstract artists, lived and died in Pilgrims Lane. The next house on the walk was a meeting place for a wilder kind of modern art."
+        },
+        {
+          "id": "1758",
+          "legMetres": 400,
+          "note": "The photographer Lee Miller lived here with the surrealist Roland Penrose, and Man Ray was a regular visitor. From this house she set out to photograph the Second World War for Vogue."
+        },
+        {
+          "id": "469",
+          "legMetres": 290,
+          "note": "Keats lived here from 1818 to 1820, fell in love with Fanny Brawne next door, and wrote Ode to a Nightingale in the garden. He was twenty-five when he died. The walk began with a painter at the height of fashion; it ends with a poet who never knew how famous he would be."
         }
       ]
     }

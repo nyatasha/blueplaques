@@ -67,6 +67,22 @@ STATE = """(() => {
   };
 })()"""
 
+# A nudged marker's leader ends at its true spot; no other marker's number may lie under it.
+LEADERS = r"""(() => {
+  const mid = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const wraps = [...document.querySelectorAll('#walk-route-map .route-pin-wrap')];
+  return wraps.flatMap(w => {
+    const leader = w.querySelector('.route-pin-leader');
+    if (!leader) return [];
+    const [x, y] = mid(w.querySelector('.route-pin')), [mx, my] = mid(leader), dx = 2 * (mx - x), dy = 2 * (my - y);
+    return wraps.filter(o => o !== w).filter(o => {
+      const [px, py] = mid(o.querySelector('.route-pin'));
+      const t = Math.max(0, Math.min(1, ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x + t * dx - px, y + t * dy - py) < 12;
+    }).map(o => w.textContent.trim() + ' over ' + o.textContent.trim());
+  });
+})()"""
+
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.replace('.', '').isdigit()]
@@ -116,6 +132,8 @@ def main():
                   "route-pin-start" in st["classes"][0] and "route-pin-finish" in st["classes"][-1]
                   and len(looks) == 2 and looks[0][0] != looks[1][0] and all(st["inView"]),
                   f"inView={st['inView']} start/finish={looks}")
+            crossed = browser.evaluate(LEADERS, False)
+            check(f"W8 {slug}: no leader line runs across another stop's number", not crossed, str(crossed))
             if prev:
                 check(f"W6 {slug}: nothing left from {prev}", st["state"]["markers"] == n
                       and st["allPaths"] == 2, f"markers={st['state']['markers']} paths={st['allPaths']}")

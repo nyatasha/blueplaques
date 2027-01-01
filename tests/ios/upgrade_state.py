@@ -75,6 +75,14 @@ def stores(rep, udid, out, label):
             "local_save": local, "local_rev": rev}
 
 
+def progress_only(ui, walk):
+    """The screens' state with the walk card cut down to which walk it is and how far along. The rest of the
+    card (tagline, distance, times) is release copy, which an update may change; progress it may not."""
+    text = ui.get("walk", "")
+    found = re.search(r"Walk complete|\d+ of \d+ stops collected", text)
+    return {**ui, "walk": [walk if walk in text else text, found.group(0) if found else "no progress shown"]}
+
+
 def ui_state(lines):
     return {l.split()[2]: l.split(" ", 3)[3].strip() for l in lines if l.startswith("LU_UI state ")}
 
@@ -135,6 +143,7 @@ def seed(rep, a):
 def upgrade(rep, a):
     before = json.load(open(a.before))
     _, _, up = expect(a.name)
+    walk = up["walkName"]
     rep.check("upgrade", "same simulator as the seed run", a.udid == before["udid"], a.udid)
     now = installed(a.udid)
     rep.check("upgrade", "the old app is still installed, with its data container", all(
@@ -165,7 +174,8 @@ def upgrade(rep, a):
         rep.check("upgrade", f"{what}: saved record identical", st["prefs_save"] == before["stores"]["prefs_save"]
                   and st["local_save"] == before["stores"]["local_save"],
                   f"{len(pt.ids_of(st['prefs_save']))} finds, rev {before['stores']['prefs_rev']} → {st['prefs_rev']}")
-        rep.check("upgrade", f"{what}: totals, level, walk progress and exported backup read the same", ui == before["ui"],
+        rep.check("upgrade", f"{what}: totals, level, walk progress and exported backup read the same",
+                  progress_only(ui, walk) == progress_only(before["ui"], walk) and "no progress shown" not in progress_only(ui, walk)["walk"],
                   json.dumps({k: [before["ui"].get(k), v] for k, v in ui.items() if v != before["ui"].get(k)}) or "")
     rep.check("upgrade", "offline map file unchanged", after["map_sha256"] == before["map_sha256"], after["map_sha256"])
     name = ui_state(uitest(rep, "testUP4SystemName", a.udid, a.out, up, "new", "upgrade"))
@@ -180,6 +190,7 @@ def restore(rep, a):
         return
     old = before["stores"]["prefs_save"]["collected"]
     _, _, up = expect(a.name, before["ui"]["copied_link"], f"{len(old)} discoveries added")
+    walk = up["walkName"]
     rep.check("restore", "build installed", sim("install", a.udid, a.app).returncode == 0, a.app)
     uitest(rep, "testUP3Import", a.udid, a.out, up, "restore", "restore")
     ui = read(rep, a.udid, a.out, up, "restored", "restore")
@@ -201,7 +212,9 @@ def restore(rep, a):
     # The backup link lists finds in stored order, so compare what it carries (plaque, day, verified), not the sequence.
     link = lambda u: (u.split("lu1-")[0], sorted(u.split("lu1-")[1].split("-"))) if "lu1-" in u else u
     same = lambda u: {k: link(v) if isinstance(v, str) else v for k, v in u.items()}
-    rep.check("restore", "totals, level, walk progress and backup contents read the same", same(ui) == same(before["ui"]),
+    rep.check("restore", "totals, level, walk progress and backup contents read the same",
+              same(progress_only(ui, walk)) == same(progress_only(before["ui"], walk))
+              and "no progress shown" not in progress_only(ui, walk)["walk"],
               json.dumps({k: [before["ui"].get(k), v] for k, v in ui.items() if v != before["ui"].get(k)}))
     json.dump({"ui": ui, "stores": st}, open(os.path.join(a.out, "state.json"), "w"), indent=2, ensure_ascii=False)
 

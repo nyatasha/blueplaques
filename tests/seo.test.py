@@ -520,16 +520,14 @@ check("consecutive stops are within 1.2 km of each other",
       all(gen.haversine(w["stops"][i - 1]["plaque"], w["stops"][i]["plaque"]) < 1200
           for w in walks for i in range(1, len(w["stops"]))))
 
-# The app derives the same numbers in js/walks.js. They cannot be imported here,
-# so the shared constants are asserted against the values that file documents.
-eq("the route factor matches js/walks.js", gen.ROUTE_FACTOR, 1.3)
+# The app derives the same numbers in js/walks.js; tests/walks.test.py runs both
+# and compares them. The constants are checked here too, next to the generator.
 eq("the walking pace matches js/config.js", gen.WALK_METRES_PER_MIN, 80)
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "js", "walks.js"), encoding="utf-8") as fh:
-    walks_js = fh.read()
-check("js/walks.js declares the same route factor",
-      f"ROUTE_FACTOR = {gen.ROUTE_FACTOR}" in walks_js)
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+    check("js/walks.js allows the same time at each plaque",
+          f"MINUTES_PER_STOP = {gen.MINUTES_PER_STOP};" in fh.read())
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "js", "config.js"), encoding="utf-8") as fh:
     check("js/config.js declares the same walking pace",
           f"WALK_METRES_PER_MIN = {gen.WALK_METRES_PER_MIN}" in fh.read())
@@ -548,8 +546,9 @@ try:
     check("the introductory copy is in the initial HTML",
           gen.esc(sample_walk["intro"])[:80] in wp)
     check("the stop count, distance and duration are shown",
-          all(bit in wp for bit in (f"{len(sample_walk['stops'])} stops",
-                                    gen.walk_distance(sample_walk["metres"]),
+          all(bit in wp for bit in (f"{len(sample_walk['stops'])} plaques",
+                                    gen.walk_distance(sample_walk),
+                                    gen.duration(sample_walk["visit_minutes"]),
                                     f"{sample_walk['minutes']} min")))
     check("the stops are an ordered list", '<ol class="walk-stops">' in wp)
     check("every stop names its plaque and links to its page",
@@ -571,7 +570,7 @@ try:
     check("a walk can be passed on from its own page",
           'data-track="share" hidden>Share this walk<' in wp)
     check("the estimate is described rather than presented as measured",
-          "allowance for street layout" in wp)
+          "estimates from street-map walking routes" in wp)
 
     group("walk page head")
     check("the title names the walk and the site",

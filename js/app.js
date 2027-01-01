@@ -186,14 +186,14 @@ function discoveryList(rows, { heading, count, emptyText }) {
       <span class="level-xp">${fmtNumber(count)}</span>
     </div>
     <div class="mp-list">
-      ${rows.length ? rows.map(({ p, d }, i) => {
+      ${rows.length ? rows.map(({ p, d, n }, i) => {
         const done = isCollected(p.id);
         return plaqueRow({
           href: p.url,
           className: `mp-item${p.fame >= 3 ? ' iconic' : ''}${done ? ' done' : ''}`,
           attrs: `data-panel-id="${esc(p.id)}"`,
           html: `
-          <span class="mp-rank">${done ? icon('check') : i + 1}</span>
+          <span class="mp-rank">${n || (done ? icon('check') : i + 1)}</span>
           <span class="recent-main">
             <span class="recent-name">${esc(p.title)}</span>
             <span class="recent-sub">${esc(p.categoryLabel)}${p.fame >= 3 ? ' · Iconic' : ''}</span>
@@ -216,13 +216,18 @@ function renderMapPanel(visible) {
   if (!host) return;
   const located = !!state.userPos;
   const searching = state.query.trim().length > 0 || isFiltered();
-  const rows = rankedRows(visible, { byDistance: located, limit: 12 });
+  // With a walk on the map the list is that walk: its order and its stop numbers.
+  const walk = state.filters.walk ? walkBySlug(state.filters.walk) : null;
+  const rows = walk
+    ? visible.map(p => ({ p, d: located ? distanceMetres(state.userPos, p) : null, n: stopIndex(walk, p.id) + 1 }))
+      .sort((a, b) => a.n - b.n)
+    : rankedRows(visible, { byDistance: located, limit: 12 });
   host.innerHTML = discoveryList(rows, {
     // "In this view" is a claim about the whole filtered set, so it counts all
     // of it. The other two headings name the rows themselves, so they count
     // those: the whole-dataset total beside "Iconic Londoners" answered a
     // different question.
-    heading: located ? 'Near you' : searching ? 'In this view' : 'Iconic Londoners',
+    heading: walk ? 'In walking order' : located ? 'Near you' : searching ? 'In this view' : 'Iconic Londoners',
     count: searching && !located ? visible.length : rows.length,
     emptyText: 'Nothing matches the current filters.',
   })

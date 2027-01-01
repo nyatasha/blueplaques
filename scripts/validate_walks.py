@@ -17,7 +17,12 @@ This check makes it loud, before anything ships:
   * every resolved stop has finite coordinates inside Greater London and a
     street address (the stop-by-stop card shows it when there is no map);
   * no leg between consecutive stops is longer than MAX_LEG_M, which would
-    mean a stop id pointing at the wrong plaque.
+    mean a stop id pointing at the wrong plaque;
+  * every stop but the first carries legMetres, and it is possible for that pair
+    of stops: not shorter than the straight line, nor far longer. Reordering the
+    stops without re-routing them trips this;
+  * every walk says where it starts and finishes, how to get there, its shape
+    and what to expect.
 
 Prints one line per walk and a summary; exit 0 only if everything resolves.
 Standard library only.
@@ -35,6 +40,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SLUG_RE = re.compile(r"^[a-z0-9-]+$")      # same rule as js/walks.js
 LONDON = (51.28, 51.70, -0.52, 0.34)       # lat min/max, lng min/max (Greater London, generous)
 MAX_LEG_M = 2500
+# A routed leg against the straight line between the same two stops. The slack in
+# metres covers plaque coordinates that sit a house or two from the door.
+LEG_SLACK_M = 45
+LEG_MAX_RATIO = 1.9
+TEXT_FIELDS = ("shape", "start.at", "start.near", "start.travel",
+               "finish.at", "finish.near", "finish.travel")
 
 
 def haversine(a, b):
@@ -93,6 +104,19 @@ def validate(walks_path, geojson_path, out=print):
                 d = haversine(points[n - 1], points[n])
                 if d > MAX_LEG_M:
                     bad.append(f"leg {n}→{n + 1} is {d:.0f} m (> {MAX_LEG_M} m): wrong stop id?")
+                leg = stops[n].get("legMetres")
+                if not isinstance(leg, int) or not d - LEG_SLACK_M <= leg <= d * LEG_MAX_RATIO + LEG_SLACK_M:
+                    bad.append(f"leg {n}→{n + 1}: legMetres {leg} does not fit {d:.0f} m in a straight line")
+        if stops and "legMetres" in stops[0]:
+            bad.append("the first stop has a legMetres")
+        for field in TEXT_FIELDS:
+            value = w
+            for key in field.split("."):
+                value = (value or {}).get(key)
+            if not str(value or "").strip():
+                bad.append(f"no {field}")
+        if not w.get("goodToKnow") or not all(str(t).strip() for t in w["goodToKnow"]):
+            bad.append("no goodToKnow")
         status = "ok  " if not bad else "FAIL"
         out(f"  {status} {slug}: {len(stop_ids)} stops "
             f"[{', '.join(stop_ids)}]" + ("" if not bad else " — " + "; ".join(bad)))
@@ -113,6 +137,10 @@ def self_test(data_dir):
         "duplicate stop": lambda w: w["walks"][0]["stops"].append(dict(w["walks"][0]["stops"][0])),
         "bad slug": lambda w: w["walks"][0].__setitem__("slug", "Bad Slug"),
         "single stop": lambda w: w["walks"][0].__setitem__("stops", w["walks"][0]["stops"][:1]),
+        "stops swapped, legs not re-routed": lambda w: w["walks"][2]["stops"].insert(
+            1, dict(w["walks"][2]["stops"].pop(3))),
+        "missing leg distance": lambda w: w["walks"][1]["stops"][2].pop("legMetres"),
+        "missing finish": lambda w: w["walks"][1].pop("finish"),
         "far leg (wrong id)": lambda w: w["walks"][0]["stops"][1].__setitem__("id", "41802"),
     }
     ok = True

@@ -23,7 +23,8 @@ collect the discoveries you make, and watch your London fill in.
 - **Collecting** — collect a discovery on location (verified within 100 m) or
   mark one as seen from anywhere. Progress earns XP and levels.
 - **Walks** — four curated self-guided routes built from plaques already on the
-  map, each with its stops in walking order, the distance and the walking time.
+  map, each with its stops in walking order, the distance, the walking time and how
+  long to allow.
 - **Quest** — five fixed goals that answer "what should I do next?".
 - **My London** — discoveries, percentage of London uncovered, level, recent
   finds, category collections and achievement badges.
@@ -74,6 +75,7 @@ All suites are dependency-free:
 | `tests/ios/progress.test.mjs` | JavaScriptCore | the app's durable copy of the save, and pasted backup links |
 | `tests/ios/photo_gate.test.py` | Python 3 | no unapproved plaque photo can enter the app bundle |
 | `tests/info_pages.test.py` | Python 3 | the app's privacy and support pages match the code; the website's own copies, their wording and links to them are absent while switched off |
+| `tests/walks.test.py` | Python 3, JavaScriptCore, headless Chrome | the four walks: membership and order, the same numbers and practical notes on every surface, saved progress across a reorder, layout from 320 px and at large text |
 | `tests/seo.test.py` | Python 3 | slug stability and collisions, HTML and URL escaping, generated page content, canonical URLs, relative paths, the internal link graph (category, nearby, walks), category and walk page contents, walk definitions and derived distances, the plaque URL map, sitemap contents |
 | `tests/smoke.html` | headless Chrome via `tests/cdp.py` | boot, marker rendering, layout and touch targets at 390 px, search, the collect flow, tab navigation, filters, categories, reset, `?plaque=` deep links |
 
@@ -177,46 +179,48 @@ git add data/plaques.geojson plaques categories walks sitemap.xml index.html \
 Four self-guided routes, each a hand-picked run of plaques that already exist in
 the dataset and stand close enough together to walk in an afternoon:
 
-| Walk | Area | Stops | Distance | Walking |
-|------|------|-------|----------|---------|
-| Bloomsbury Writers & Thinkers | Bloomsbury & Fitzrovia, WC1 | 8 | ~3.0 km | ~38 min |
-| Chelsea Riverside | Chelsea, SW3 & SW10 | 8 | ~1.7 km | ~21 min |
-| Mayfair: Handel to Hendrix | Mayfair & St James's, W1 & SW1 | 7 | ~2.9 km | ~36 min |
-| Hampstead Village | Hampstead, NW3 | 8 | ~2.3 km | ~28 min |
+| Walk | Area | Plaques | Distance | Walking | Allow |
+|------|------|---------|----------|---------|-------|
+| Bloomsbury Writers & Thinkers | Bloomsbury & Fitzrovia, WC1 | 8 | ~3 km | ~40 min | 1 hr 15 min |
+| Chelsea Riverside | Chelsea, SW3 & SW10 | 8 | ~2 km | ~25 min | 1 hr |
+| Mayfair: Handel to Hendrix | Mayfair & St James's, W1 & SW1 | 7 | ~3 km | ~40 min | 1 hr 15 min |
+| Hampstead Village | Hampstead, NW3 | 8 | ~2.5 km | ~30 min | 1 hr 15 min |
 
-`data/walks.json` is the whole definition. It holds only what is genuinely
-editorial — the slug, name, area, the copy, and the stops in walking order, each
-a plaque id and one sentence saying why to stop there:
+`data/walks.json` is the whole definition: the slug, name, area, the copy, where
+the walk starts and finishes and how to get there, what to expect on the way,
+and the stops in walking order. Each stop is a plaque id, a note, and the
+walking distance from the stop before it:
 
 ```json
 {
   "slug": "chelsea-riverside",
   "name": "Chelsea Riverside",
-  "area": "Chelsea, SW3 & SW10",
-  "icon": "palette",
-  "tagline": "Oscar Wilde, Bob Marley and a mile of the Thames.",
-  "intro": "Cheyne Walk and the streets running off it …",
-  "startHint": "Start near Sloane Square; finish near Chelsea Harbour …",
+  "tagline": "Writers, painters and Bob Marley, along a mile of the Thames.",
+  "intro": "Oscar Wilde's house in Tite Street …",
+  "shape": "One way",
+  "start":  { "at": "34 Tite Street", "near": "Sloane Square Underground", "travel": "…" },
+  "finish": { "at": "120 Cheyne Walk", "near": "Battersea Bridge buses", "travel": "…" },
+  "goodToKnow": ["Mostly level, but often beside busy roads …"],
   "stops": [
-    { "id": "287", "note": "Wilde lived at 34 Tite Street from 1884 until 1895 …" }
+    { "id": "287", "note": "Wilde moved into this house …" },
+    { "id": "63", "legMetres": 350, "note": "…" }
   ]
 }
 ```
 
-Adding a walk is adding one object to that array and re-running
-`scripts/generate_seo_pages.py`.
+**Distances are routed, not guessed.** `legMetres` is the pedestrian route between
+two consecutive stops on OpenStreetMap data, worked out in advance with two
+routers (OSRM and Valhalla) and rounded to 10 m. The app and the site never
+contact a routing service. It belongs to that pair of stops: after changing the
+order, route the new legs. `scripts/validate_walks.py` rejects a leg that cannot
+fit its two stops.
 
-**Nothing measurable is stored there.** Stop count, distance and walking time are
-derived from the plaques' own coordinates — in `js/walks.js` for the app and in
-`scripts/generate_seo_pages.py` for the pages — so a walk can never claim a
-distance the map does not support, and a data refresh re-derives all of it.
-
-Distance is the summed straight-line legs between consecutive stops multiplied
-by `ROUTE_FACTOR` (1.3), the ordinary circuity allowance for a dense urban street
-grid, and duration is that at the 80 m/min already in `js/config.js`. It is an
-estimate, so every surface says "about" and the walk pages state the derivation
-in their footer. The factor is declared once in each file and
-`tests/seo.test.py` asserts the two agree.
+**The totals are derived**, in `js/walks.js` for the app and in
+`scripts/generate_seo_pages.py` for the pages: distance to the nearest half
+kilometre, walking time at 80 m/min to the nearest five minutes, and the time to
+allow, which adds four minutes a plaque and rounds up to a quarter of an hour.
+`tests/walks.test.py` checks the two agree. They are estimates and every surface
+says so. After editing the file, re-run `scripts/generate_seo_pages.py`.
 
 **Progress is the collection.** A walk's progress is how many of its stops are
 already collected — there is no walk-specific state, no walk XP and no schema

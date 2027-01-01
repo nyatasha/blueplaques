@@ -135,11 +135,10 @@ SITE = site_url()              # the homepage, trailing slash included
 # 404.html. Derived from site_path() so the two can never disagree.
 PAGES_ROOT = site_path().lstrip("/")
 
-# Straight-line legs understate a walk; 1.3 is the ordinary circuity allowance
-# for a dense urban street grid, and every distance and duration a walk page
-# shows is labelled approximate because of it. js/walks.js uses the same
-# factor and js/config.js the same pace, so the app and these pages agree.
-ROUTE_FACTOR = 1.3
+# A walk's leg distances come from pedestrian routing and live in walks.json;
+# its totals are derived from them. js/walks.js uses the same time per stop and
+# js/config.js the same pace, so the app and these pages agree.
+MINUTES_PER_STOP = 4
 WALK_METRES_PER_MIN = 80
 
 CATEGORY_LABELS = {
@@ -825,10 +824,25 @@ def render_category_page(key, groups, total, walks=()):
 # ── Walks ───────────────────────────────────────────────────────────────────
 #
 # A walk is a hand-picked, ordered run of plaques that already exist in the
-# dataset. `data/walks.json` holds only identity and prose — slug, name, area,
-# copy, and the stop ids in walking order. Everything measurable is derived
-# here from the coordinates, exactly as js/walks.js derives it for the app, so
-# a walk page can never claim a distance the dataset does not support.
+# dataset. `data/walks.json` holds its copy, its practical notes and its stops
+# in walking order, each with the routed walking distance from the stop before.
+# The totals are derived here from those legs, exactly as js/walks.js does it.
+
+
+def walk_estimate(metres, stop_count):
+    """Mirrors walkEstimate() in js/walks.js: rounded, because it is an estimate."""
+    walking = metres / WALK_METRES_PER_MIN
+    return {
+        "km": max(0.5, math.floor(metres / 500 + 0.5) / 2),
+        "minutes": max(5, math.floor(walking / 5 + 0.5) * 5),
+        "visit_minutes": math.ceil((walking + stop_count * MINUTES_PER_STOP) / 15) * 15,
+    }
+
+
+def duration(minutes):
+    """`45 min` / `1 hr` / `1 hr 15 min` — mirrors formatDuration()."""
+    h, m = divmod(minutes, 60)
+    return " ".join(filter(None, [f"{h} hr" if h else "", f"{m} min" if m or not h else ""]))
 
 
 def load_walks(plaques, path=WALKS_DATA):
@@ -855,23 +869,28 @@ def load_walks(plaques, path=WALKS_DATA):
             if plaque is None:
                 raise SystemExit(f"walks.json: {slug} names unknown plaque "
                                  f"{stop.get('id')!r}")
-            stops.append({"plaque": plaque, "note": (stop.get("note") or "").strip()})
+            leg = stop.get("legMetres", 0)
+            if bool(stops) != (leg > 0):
+                raise SystemExit(f"walks.json: {slug} stop {stop.get('id')}: every stop but the "
+                                 f"first needs legMetres")
+            stops.append({"plaque": plaque, "note": (stop.get("note") or "").strip(), "leg": leg})
         if len(stops) < 2:
             raise SystemExit(f"walks.json: {slug} needs at least two stops")
 
-        line = sum(haversine(stops[i - 1]["plaque"], stops[i]["plaque"])
-                   for i in range(1, len(stops)))
-        metres = line * ROUTE_FACTOR
+        metres = sum(s["leg"] for s in stops)
         walks.append({
             "slug": slug,
             "name": definition.get("name") or slug,
             "area": definition.get("area") or "London",
             "tagline": (definition.get("tagline") or "").strip(),
             "intro": (definition.get("intro") or "").strip(),
-            "start_hint": (definition.get("startHint") or "").strip(),
+            "shape": definition["shape"],
+            "start": definition["start"],
+            "finish": definition["finish"],
+            "good_to_know": definition["goodToKnow"],
             "stops": stops,
             "metres": metres,
-            "minutes": max(1, round(metres / WALK_METRES_PER_MIN)),
+            **walk_estimate(metres, len(stops)),
         })
 
     slugs = [w["slug"] for w in walks]
@@ -889,11 +908,9 @@ def spell(n):
     return WORDS.get(n, f"{n:,}")
 
 
-def walk_distance(metres):
-    """`1.7 km` / `900 m` — mirrors formatWalkDistance() in js/walks.js."""
-    if metres < 1000:
-        return f"{round(metres / 50) * 50} m"
-    return f"{metres / 1000:.1f} km"
+def walk_distance(walk):
+    """`3 km` / `2.5 km` — mirrors formatWalkDistance() in js/walks.js."""
+    return f"{walk['km']:g} km"
 
 
 def walks_by_plaque(walks):
@@ -907,16 +924,35 @@ def walks_by_plaque(walks):
 
 def walk_summary(walk):
     """The one line of facts that appears on every surface a walk has."""
-    return (f"{len(walk['stops'])} stops · about {walk_distance(walk['metres'])} · "
-            f"about {walk['minutes']} minutes' walking")
+    return (f"{len(walk['stops'])} plaques · {walk_distance(walk)} · "
+            f"{walk['minutes']} min walking · Allow {duration(walk['visit_minutes'])}")
 
 
 def walk_description(walk):
     return truncate(f"{walk['tagline']} A self-guided London walk past "
-                    f"{len(walk['stops'])} blue plaques in "
-                    f"{walk['area'].split(',')[0]} — about "
-                    f"{walk_distance(walk['metres'])} and {walk['minutes']} "
-                    f"minutes on foot.")
+                    f"{len(walk['stops'])} blue plaques: about {walk_distance(walk)}, "
+                    f"allow {duration(walk['visit_minutes'])}.")
+
+
+def walk_practical_block(walk):
+    """Start and finish in view, the rest in a <details>, as in js/walk-screen.js."""
+    notes = "\n".join(f"          <dd>{esc(text)}</dd>" for text in walk["good_to_know"])
+    return f"""      <details class="walk-practical">
+        <summary>
+          <span class="walk-ends">
+            <span><b>Start</b> {esc(walk["start"]["at"])}</span>
+            <span><b>Finish</b> {esc(walk["finish"]["at"])}</span>
+          </span>
+          <span class="walk-practical-more">Getting there and what to expect</span>
+        </summary>
+        <dl>
+          <dt>Getting to the start</dt><dd>{esc(walk["start"]["travel"])}</dd>
+          <dt>Leaving from the finish</dt><dd>{esc(walk["finish"]["travel"])}</dd>
+          <dt>Route</dt><dd>{esc(walk["shape"])}: it does not return to the start.</dd>
+          <dt>Good to know</dt>
+{notes}
+        </dl>
+      </details>"""
 
 
 def walk_stops_block(walk):
@@ -926,7 +962,7 @@ def walk_stops_block(walk):
         p = stop["plaque"]
         leg = ""
         if i:
-            metres = round(haversine(walk["stops"][i - 1]["plaque"], p) * ROUTE_FACTOR)
+            metres = stop["leg"]
             leg = (f'<span class="walk-leg">about '
                    f'{metres} m from the last stop</span>'
                    if metres < 950 else
@@ -1006,9 +1042,9 @@ def walk_footer():
     return f"""  <footer class="sp-footer">
     <p>Part of <a href="../../">{esc(SITE_NAME)}</a>, an interactive map of the
        English Heritage blue plaque scheme in London.</p>
-    <p>Distances are estimated from the straight line between consecutive stops with a
-       {ROUTE_FACTOR}× allowance for street layout, and walking times assume a steady
-       pace with no stopping.</p>
+    <p>Distances and times are estimates from street-map walking routes, not measured on the
+       ground. The time to allow includes about {MINUTES_PER_STOP} minutes at each plaque; museum
+       visits are extra. We have not checked the routes for step-free access.</p>
     <p>Plaque data from <a href="https://openplaques.org" rel="noopener nofollow"
        target="_blank">OpenPlaques</a> (public domain). {esc(SITE_NAME)} is an
        independent project and is not affiliated with or endorsed by English Heritage.</p>
@@ -1029,8 +1065,7 @@ def render_walk_page(walk, others):
              + "&travelmode=walking")
     more = "\n".join(
         f'      <li><a href="../{esc(o["slug"])}/">{esc(o["name"])}</a>'
-        f'<span class="sp-near-meta">{esc(o["area"])} · {len(o["stops"])} stops · '
-        f'{esc(walk_distance(o["metres"]))}</span></li>'
+        f'<span class="sp-near-meta">{esc(o["area"])} · {esc(walk_summary(o))}</span></li>'
         for o in others)
 
     return f"""<!DOCTYPE html>
@@ -1064,12 +1099,13 @@ def render_walk_page(walk, others):
       <h1>{esc(walk["name"])}</h1>
       <p class="walk-tagline">{esc(walk["tagline"])}</p>
       <p class="sp-badges">
-        <span class="sp-badge">{len(walk["stops"])} stops</span>
-        <span class="sp-badge">about {esc(walk_distance(walk["metres"]))}</span>
-        <span class="sp-badge">about {walk["minutes"]} min walking</span>
+        <span class="sp-badge">{len(walk["stops"])} plaques</span>
+        <span class="sp-badge">{esc(walk_distance(walk))}</span>
+        <span class="sp-badge">{walk["minutes"]} min walking</span>
+        <span class="sp-badge">Allow {esc(duration(walk["visit_minutes"]))}</span>
       </p>
       <p class="walk-intro">{esc(walk["intro"])}</p>
-      {f'<p class="walk-hint">{esc(walk["start_hint"])}</p>' if walk["start_hint"] else ''}
+{walk_practical_block(walk)}
 
       <a class="sp-cta" href="../../?walk={esc(walk["slug"])}" data-track="to-app">Follow this
          walk on the map</a>
@@ -1112,6 +1148,7 @@ def render_walks_index(walks):
         f'        <p class="walk-card-area">{esc(w["area"])}</p>\n'
         f'        <p class="walk-card-tag">{esc(w["tagline"])}</p>\n'
         f'        <p class="walk-card-meta">{esc(walk_summary(w))}</p>\n'
+        f'        <p class="walk-card-start">Starts near {esc(w["start"]["near"])}</p>\n'
         f'      </li>'
         for w in walks)
     listing = {

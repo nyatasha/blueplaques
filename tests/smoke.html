@@ -205,12 +205,12 @@ if (lu) {
         walkCards.every(c => c.tagName === 'A' &&
           /^walks\/[a-z0-9-]+\/$/.test(c.getAttribute('href'))),
         walkCards.map(c => c.getAttribute('href')).join(' '));
-  check('each card carries stops, distance and walking time',
-        qa('#walks-body .walk-meta').every(m => /stops/.test(m.textContent)
-          && /km|\bm\b/.test(m.textContent) && /min/.test(m.textContent)),
+  check('each card carries plaques, distance, walking time and time to allow',
+        qa('#walks-body .walk-meta').length === 4 && qa('#walks-body .walk-meta').every(m =>
+          /^\d plaques\s*·\s*[\d.]+ km\s*·\s*\d+ min walking\s*·\s*Allow \d hr/.test(m.textContent)),
         q('#walks-body .walk-meta')?.textContent);
   check('the distance estimate is explained rather than asserted',
-        /allowance for street layout/.test(q('#walks-body').textContent));
+        /estimates from street-map walking routes/.test(q('#walks-body').textContent));
 
   walkCards[0].click();
   await until(() => qa('#walks-body .walk-stop').length > 0);

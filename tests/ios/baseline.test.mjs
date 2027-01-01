@@ -52,8 +52,8 @@ const WALK = {
   names: ['Oscar Wilde', 'George Eliot', 'Algernon Charles Swinburne', 'Bob Marley',
           'Alexander Fleming', 'Elizabeth Gaskell', 'James Abbott McNeill Whistler',
           'Sylvia Pankhurst'],
-  distance: '1.7 km',   // README walk table
-  minutes: 21,          // README walk table
+  distance: '2 km',     // README walk table
+  minutes: 25,          // README walk table
 };
 
 function freshSave() {
@@ -95,7 +95,7 @@ const walk = walkBySlug(WALK.slug);
 check('walk resolves by slug', !!walk);
 eq('stop ids in walking order', walk?.ids, WALK.ids);
 eq('stop names in walking order', walk?.stops.map(s => s.plaque.title), WALK.names);
-eq('derived distance', formatWalkDistance(walk?.metres || 0), WALK.distance);
+eq('derived distance', formatWalkDistance(walk), WALK.distance);
 eq('derived walking time', walk?.minutes, WALK.minutes);
 {
   const url = decodeURIComponent(routeDirectionsUrl(walk));

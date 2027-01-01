@@ -58,6 +58,7 @@ echo
 echo "── walks data suite ─────────────────────────────────────────"
 python3 scripts/validate_walks.py || status=1
 python3 scripts/validate_walks.py --self-test || status=1
+python3 tests/walks.test.py || status=1
 
 echo
 echo "── life dates and catalogue corrections ─────────────────────"

@@ -75,14 +75,15 @@ function createMap() {
 
 const isEndpoint = (i, n) => i === 0 ? 'start' : i === n - 1 ? 'finish' : '';
 
-function markerIcon(i, n, [dx, dy] = [0, 0]) {
+function markerIcon(i, n, [dx, dy] = [0, 0], leader = false) {
   const end = isEndpoint(i, n);
   const tag = end === 'start' ? 'Start' : end === 'finish' ? 'Finish' : '';
   const size = 30;
   return L.divIcon({
     className: 'route-pin-wrap',
-    // A nudged marker keeps a short leader back to its true spot on the line.
-    html: `${dx || dy ? `<span class="route-pin-leader" style="width:${Math.hypot(dx, dy).toFixed(0)}px;transform:rotate(${
+    // A nudged marker keeps a short leader back to its true spot on the line,
+    // unless another stop's marker already covers that spot.
+    html: `${leader ? `<span class="route-pin-leader" style="width:${Math.hypot(dx, dy).toFixed(0)}px;transform:rotate(${
       (Math.atan2(-dy, -dx) * 180 / Math.PI).toFixed(0)}deg)"></span>` : ''}<span class="route-pin${
       end ? ` route-pin-${end}` : ''}" data-index="${i}">${i + 1}</span>${
       tag ? `<span class="route-pin-tag route-pin-tag-${end}">${tag}</span>` : ''}`,
@@ -131,6 +132,8 @@ function arrow(a, b) {
  * on one house, or neighbours seen from afar — get their markers nudged apart,
  * in stop order, so every number is readable and tappable. The line keeps the
  * true positions. Rerun after every zoom.
+ * A leader would cross the number of any marker it reaches, so it is drawn only
+ * where it stays clear of them all.
  */
 function declutter() {
   if (!markers.length) return;
@@ -146,9 +149,17 @@ function declutter() {
       && (!inside(c) || inside(c.add([dx, dy])));
     const nudge = NUDGES.find(free) || NUDGES[0];
     placed.push(p.add(nudge));
-    if (m._nudge?.[0] !== nudge[0] || m._nudge?.[1] !== nudge[1]) {
+    m._next = nudge;
+  });
+  markers.forEach((m, i) => {
+    const nudge = m._next;
+    const spot = map.latLngToLayerPoint(m.getLatLng());
+    const leader = !!(nudge[0] || nudge[1]) && placed.every((q, j) => j === i
+      || L.LineUtil.pointToSegmentDistance(q, spot, placed[i]) >= 17);      // a marker is 15 px in radius
+    if (m._nudge?.[0] !== nudge[0] || m._nudge?.[1] !== nudge[1] || m._leader !== leader) {
       m._nudge = nudge;
-      m.setIcon(markerIcon(i, n, nudge));
+      m._leader = leader;
+      m.setIcon(markerIcon(i, n, nudge, leader));
       nameMarker(m);
       if (i === selected) markSelected();
     }

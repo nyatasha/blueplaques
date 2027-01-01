@@ -10,6 +10,8 @@ import XCTest
 ///   WR1  walk route overview: whole route, marker 2 from the map, Next to
 ///        stop 3, its plaque card, back to the walk (stop kept), zoom in,
 ///        Show full route, switch walk (no markers left from the last one).
+///   WR2  every curated walk: its card on the list, introduction, start and
+///        finish, practical details, stop numbers in order, last stop.
 ///   LY1  layout (small iPhone, larger text): overview, current and next
 ///        stop, Show full route reachable; a plaque card.
 extension LUUITests {
@@ -22,6 +24,12 @@ extension LUUITests {
         let cases: [CardCase]
         let walk: RouteWalk
         let other: RouteWalk
+        let all: [WalkFacts]
+    }
+    /// What a visitor is told about one walk, from the bundled walks.json.
+    struct WalkFacts: Decodable {
+        let name: String; let facts: [String]; let near: String; let intro: String
+        let start: String; let finish: String; let practical: [String]; let stops: [RouteStop]
     }
 
     func routeExpect() throws -> RouteExpect {
@@ -214,6 +222,52 @@ extension LUUITests {
         shot(app, "WR1-8-other-walk")
         app.terminate()
         check("WR1 walk route overview", failures == 0, "failures=\(failures)")
+    }
+
+    // MARK: WR2 — what each walk tells a visitor
+
+    func testWR2EveryWalk() throws {
+        let e = try routeExpect()
+        let tag = env["LU_SHOT"] ?? "WR2"
+        let app = launchMap()
+        let web = waitBoot(app)
+        let text = { (t: String) in web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
+        tapSettled(labelled(web.buttons, "==", "Walks"))
+        for w in e.all {
+            let n = w.stops.count
+            let card = labelled(web.links, "CONTAINS", w.name)
+            check("\(w.name): card", card.waitForExistence(timeout: 20))
+            check("\(w.name): card has the facts and the start", (w.facts + ["Starts near \(w.near)"]).allSatisfy { card.label.contains($0) }, card.label)
+            scrollIntoView(app, card, dx: 0.025)
+            shot(app, "\(tag)-\(w.name)-1-card")
+            tapSettled(card)
+            check("\(w.name): introduction", text(String(w.intro.prefix(60))).waitForExistence(timeout: 10))
+            shot(app, "\(tag)-\(w.name)-2-top")
+            // iOS reads the whole summary row as one button.
+            let more = labelled(web.buttons, "CONTAINS", "Getting there and what to expect")
+            check("\(w.name): start and finish before opening the details", more.waitForExistence(timeout: 8)
+                && more.label.contains("Start \(w.start)") && more.label.contains("Finish \(w.finish)"), more.exists ? more.label : "no row")
+            check("\(w.name): details closed at first", !text(String(w.practical[0].prefix(40))).exists)
+            scrollIntoView(app, more, dx: 0.025)
+            tapSettled(more)
+            check("\(w.name): practical details", text(String(w.practical[0].prefix(40))).waitForExistence(timeout: 8)
+                && w.practical.allSatisfy { text(String($0.prefix(40))).exists })
+            shot(app, "\(tag)-\(w.name)-3-details")
+            let pins = routePins(web, of: n).map { $0.label }
+            check("\(w.name): map numbers follow the walk", w.stops.enumerated().allSatisfy { i, s in
+                pins.contains { $0.hasPrefix("Stop \(i + 1) of \(n): \(s.title)") } } && pins.count == n, pins.joined(separator: " | "))
+            check("\(w.name): opens at stop 1", labelled(web.buttons, "==", "Plaque details: \(w.stops[0].title)").exists)
+            check("\(w.name): stop 2 is next", labelled(web.buttons, "==", "Next stop: \(w.stops[1].title)").exists)
+            let head = labelled(web.staticTexts, "==[c]", "Stop order")
+            scrollIntoView(app, head, dx: 0.025)
+            sleep(3)
+            shot(app, "\(tag)-\(w.name)-4-map")
+            let back = labelled(web.buttons, "CONTAINS", "All walks")
+            scrollIntoView(app, back, dx: 0.025)
+            tapSettled(back)
+        }
+        app.terminate()
+        check("\(tag) every walk", failures == 0, "failures=\(failures)")
     }
 
     // MARK: LY1 — small iPhone, larger text

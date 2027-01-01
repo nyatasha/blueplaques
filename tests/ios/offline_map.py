@@ -21,8 +21,9 @@ What it does, in order:
      Riverside › Oscar Wilde → stops → a marker → the outermost plaque → pan
      and pinch into new areas → Near you refused) then M2 (relaunch, location
      allowed, position in Hampstead, never opened) run there. A probe image
-     load from the booted page shows the block was live. Memory (RSS) of the
-     app and WebKit processes is sampled throughout.
+     load from the booted page shows the block was live. Memory of the app
+     and WebKit processes is sampled throughout: the app must never hold the
+     whole map file (control: a process that does hold it fails the check).
   3. Screens: tests/ios/basemap_check.py (pixels + Vision OCR) on every map
      screenshot; the Tite Street screen must read "Tite Street" ON THE MAP,
      above the sheet. Negative control: the map file is deleted from the
@@ -42,6 +43,7 @@ Exit: 0 PASS · 1 FAIL · 2 BLOCKED (tooling missing).
 import datetime
 import json
 import os
+import pathlib
 import re
 import select
 import shutil
@@ -180,15 +182,63 @@ class ForwardingProxy:
 
 # ── memory sampler ───────────────────────────────────────────────────────────
 
+MAP_MB = 56_543_794 / 2**20
+
+
+def own_memory(pid):
+    """What a process holds itself, from vmmap, in MB: its peak physical footprint
+    (kept by the kernel, so no peak falls between samples) and how much of its
+    mapped files is in memory. None when the process has gone."""
+    try:
+        text = run(["vmmap", "-summary", str(pid)], timeout=60).stdout
+    except subprocess.TimeoutExpired:
+        return None
+    mb = lambda v: float(v[:-1]) * {"K": 1 / 1024, "M": 1, "G": 1024}[v[-1]]
+    peak = re.search(r"^Physical footprint \(peak\):\s+([\d.]+[KMG])", text, re.M)
+    mapped = re.search(r"^mapped file\s+[\d.]+[KMG]\s+([\d.]+[KMG])", text, re.M)
+    return {"footprint_peak_mb": mb(peak[1]), "mapped_files_mb": mb(mapped[1]) if mapped else 0.0} if peak else None
+
+
+def map_not_loaded(own):
+    """The app reads the map in ranges. Loading the file whole adds 54 MB to its
+    footprint (read) or to its mapped files (mapped), so each must stay under what
+    it is without that (45-46 and 11 MB, Step 07C) plus half the file. RSS cannot
+    show this: nearly all of it is iOS's shared libraries, and the same build has
+    peaked at 187 and at 207 MB."""
+    return bool(own) and own["footprint_peak_mb"] < 46 + MAP_MB / 2 and own["mapped_files_mb"] < 11 + MAP_MB / 2
+
+
+def whole_map_cost():
+    """Control: what loading the whole map file adds to a process, measured the same way."""
+    code = ("import mmap,sys,time; f=open(sys.argv[1],'rb'); print('a',flush=True); sys.stdin.readline();"
+            "d=f.read() if sys.argv[2]=='read' else mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ);"
+            "n=sum(d[::4096]); print('b',flush=True); sys.stdin.readline()")
+    path, cost = next(str(p) for p in pathlib.Path(APP).rglob("*.pmtiles")), {}
+    for how in ("read", "mapped"):
+        p = subprocess.Popen([sys.executable, "-c", code, path, how], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            p.stdout.readline()
+            before = own_memory(p.pid)
+            p.stdin.write("\n"); p.stdin.flush(); p.stdout.readline()
+            after = own_memory(p.pid)
+            cost[how] = {k: after[k] - before[k] for k in after}
+        finally:
+            p.kill()
+            p.wait()
+    return cost
+
+
 class MemSampler:
-    """RSS of the app and its WebKit processes on one simulator, every second."""
+    """RSS of the app and its WebKit processes on one simulator, every second;
+    the app's own memory every ten."""
 
     def __init__(self, watch):
-        self.watch, self.rows, self._stop = watch, [], False
+        self.watch, self.rows, self.own, self._stop = watch, [], [], False
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
 
     def _loop(self):
+        due = 0
         while not self._stop:
             procs = self.watch._device_pids()
             mine = {pid: cmd for pid, cmd in procs.items() if "/App.app/App" in cmd or "WebKit" in cmd}
@@ -201,11 +251,21 @@ class MemSampler:
                         pid = int(parts[0])
                         exe = re.split(r"\s+-", mine[pid], 1)[0].rsplit("/", 1)[-1]
                         self.rows.append({"time": t, "pid": pid, "process": exe, "rss_kb": int(parts[1])})
+                app = next((pid for pid, cmd in mine.items() if "/App.app/App" in cmd), None)
+                if app and time.time() >= due:
+                    due = time.time() + 10
+                    o = own_memory(app)
+                    if o:
+                        self.own.append({"time": t, "pid": app, **o})
             time.sleep(1)
 
     def stop(self):
         self._stop = True
-        self.thread.join(timeout=5)
+        self.thread.join(timeout=30)
+
+    def own_peak(self):
+        keys = ("footprint_peak_mb", "mapped_files_mb")
+        return {k: max(o[k] for o in self.own) for k in keys} if self.own else {}
 
     def peak(self, since=None, until=None, kind=None):
         best = {}
@@ -485,9 +545,15 @@ def offline_pass(rep, out, expect, keep):
         rep.say(f"  first drawn map {result['first_drawn_map_s']} s after launch; relaunch {result['relaunch_drawn_map_s']} s")
         rep.say(f"  peak RSS while panning ({pan0} → {pan1}): {result['peak_rss_kb_panning']}")
         rep.say(f"  peak RSS whole run: {result['peak_rss_kb_all']}")
-        app_peak = max([v for k, v in result["peak_rss_kb_all"].items() if k == "App"] or [0])
-        rep.check("memory", "app process stays well below the map file size (ranges, not the whole file)",
-                  0 < app_peak * 1024 < 0.9 * 56_543_794 + 150e6, f"App peak {app_peak / 1024:.0f} MB")
+        own = result["app_own_memory_mb"] = mem.own_peak()
+        json.dump(mem.own, open(os.path.join(o, "memory-own.json"), "w"))
+        say = lambda m: f"footprint peak {m['footprint_peak_mb']:.0f} MB, mapped files {m['mapped_files_mb']:.0f} MB" if m else "no sample"
+        rep.check("memory", "app does not load the whole map file (ranges only)",
+                  len(mem.own) >= 10 and map_not_loaded(own), f"{say(own)}; {len(mem.own)} samples")
+        for how, cost in whole_map_cost().items():
+            loaded = {k: own.get(k, 0) + cost[k] for k in cost}
+            rep.check("memory", f"control: the check fails with the map file {how} whole",
+                      bool(own) and not map_not_loaded(loaded), say(loaded))
 
         result["screens"] = check_screens(rep, o, "screens", SCREENS)
 

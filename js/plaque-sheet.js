@@ -151,8 +151,8 @@ function walksBlock(plaque) {
         <button type="button" class="pq-walk" data-act="open-walk" data-walk="${esc(walk.slug)}">
           <span class="pq-walk-main">
             <span class="pq-walk-name">${esc(walk.name)}</span>
-            <span class="pq-walk-meta">${walk.stops.length} stops<span class="dotsep">·</span>${
-              esc(formatWalkDistance(walk.metres))}<span class="dotsep">·</span>${
+            <span class="pq-walk-meta">${walk.stops.length} plaques<span class="dotsep">·</span>${
+              esc(formatWalkDistance(walk))}<span class="dotsep">·</span>${
               p.found} collected</span>
           </span>
           ${icon('chevronR')}

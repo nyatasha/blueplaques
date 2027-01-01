@@ -7,10 +7,10 @@
  * in the app moves every walk that contains it.
  */
 
-import { allWalks, walkBySlug, walkProgress, formatWalkDistance,
-         routeDirectionsUrl, ROUTE_FACTOR } from './walks.js';
+import { allWalks, walkBySlug, walkProgress, formatWalkDistance, formatDuration,
+         walkFacts, routeDirectionsUrl, MINUTES_PER_STOP } from './walks.js';
 import { state, isCollected } from './state.js';
-import { distanceMetres, formatDistance } from './geo.js';
+import { formatDistance } from './geo.js';
 import { qs, esc, delegate, plaqueRow, opensElsewhere, fmtNumber,
          toast, announce } from './ui.js';
 import { icon } from './icons.js';
@@ -23,8 +23,17 @@ let openSlug = null;
 /** The stop the stop-by-stop card shows, per walk (0-based). Not persisted. */
 const stepBySlug = new Map();
 
-const meta = walk => `${walk.stops.length} stops<span class="dotsep">·</span>`
-  + `${formatWalkDistance(walk.metres)}<span class="dotsep">·</span>about ${walk.minutes} min walking`;
+// A real space after each dot, so the line can wrap between facts and a screen
+// reader pauses there; each fact itself stays on one line.
+const meta = walk => walkFacts(walk).map(f => `<span class="walk-meta-item">${esc(f)}</span>`)
+  .join('<span class="dotsep">·</span> ');
+
+const ESTIMATE_NOTE = `Distances and times are estimates from street-map walking routes, not measured on
+  the ground. The time to allow includes about ${MINUTES_PER_STOP} minutes at each plaque; museum visits are extra.
+  We have not checked the routes for step-free access.`;
+
+/** Walks whose practical details are open, so a redraw does not close them. */
+const practicalOpen = new Set();
 
 /* ── Index ─────────────────────────────────────────────────────────────── */
 
@@ -40,6 +49,7 @@ function walkCard(walk) {
       <span class="walk-card-name">${esc(walk.name)}</span>
       <span class="walk-card-tag">${esc(walk.tagline)}</span>
       <span class="walk-meta">${meta(walk)}</span>
+      ${walk.start.near ? `<span class="walk-card-start">Starts near ${esc(walk.start.near)}</span>` : ''}
       ${p.found ? `
         <span class="bar${p.complete ? ' gold' : ''}"><i style="width:${(p.percent * 100).toFixed(0)}%"></i></span>
         <span class="walk-card-progress">${p.complete
@@ -57,15 +67,55 @@ function renderIndex() {
       ? `${walks.length} curated routes through London, built from the plaques on the map.`
       : 'Walks could not be loaded. The map is unaffected.'}</p>
     ${walks.map(walkCard).join('')}
-    ${walks.length ? `<p class="walk-note">Distances are estimated from the straight line between
-      consecutive stops with a ${ROUTE_FACTOR}× allowance for street layout, and walking times
-      assume a steady pace with no stopping. Allow longer than the number says — the point is
-      the stopping.</p>` : ''}`;
+    ${walks.length ? `<p class="walk-note">${ESTIMATE_NOTE}</p>` : ''}`;
 }
 
 /* ── One walk ──────────────────────────────────────────────────────────── */
 
-const legMetres = (a, b) => Math.round(distanceMetres(a, b) * ROUTE_FACTOR);
+/** What the walk is and what it takes: the same block on the website and in the app. */
+function walkHeader(walk) {
+  return `
+    <button type="button" class="walk-back" data-act="back">${icon('back')} All walks</button>
+
+    <p class="eyebrow">${esc(walk.area)}</p>
+    <h1 class="screen-title">${esc(walk.name)}</h1>
+    <p class="screen-sub">${esc(walk.tagline)}</p>
+
+    <div class="walk-facts">
+      <div class="walk-fact"><b>${esc(formatWalkDistance(walk))}</b><span>${walk.stops.length} plaques</span></div>
+      <div class="walk-fact"><b>${walk.minutes} min</b><span>walking</span></div>
+      <div class="walk-fact"><b>${esc(formatDuration(walk.visitMinutes))}</b><span>to allow</span></div>
+    </div>
+
+    <p class="walk-intro">${esc(walk.intro)}</p>
+    ${practicalBlock(walk)}`;
+}
+
+/**
+ * Start and finish are always in view; how to get there and what to expect on
+ * the way are one tap away. All of it is in walks.json, so it reads the same
+ * with no connection.
+ */
+function practicalBlock(walk) {
+  if (!walk.start.at || !walk.finish.at) return '';
+  return `
+    <details class="walk-practical card" data-walk="${esc(walk.slug)}"${practicalOpen.has(walk.slug) ? ' open' : ''}>
+      <summary>
+        <span class="walk-ends">
+          <span><b>Start</b> ${esc(walk.start.at)}</span>
+          <span><b>Finish</b> ${esc(walk.finish.at)}</span>
+        </span>
+        <span class="walk-practical-more">Getting there and what to expect ${icon('chevronR')}</span>
+      </summary>
+      <dl>
+        <dt>Getting to the start</dt><dd>${esc(walk.start.travel)}</dd>
+        <dt>Leaving from the finish</dt><dd>${esc(walk.finish.travel)}</dd>
+        <dt>Route</dt><dd>${esc(walk.shape)}: it does not return to the start.</dd>
+        <dt>Good to know</dt>
+        ${walk.goodToKnow.map(text => `<dd>${esc(text)}</dd>`).join('')}
+      </dl>
+    </details>`;
+}
 
 export function walkStep(slug) {
   const walk = walkBySlug(slug);
@@ -115,7 +165,7 @@ function stepCard(walk) {
       <p class="walk-step-next">${next
         ? `${icon('footsteps')} <span>Next: <b>${esc(next.title)}</b>${
             next.address ? `, ${esc(next.address)}` : ''}<span class="dotsep">·</span>about ${
-            esc(formatDistance(legMetres(plaque, next)))} on foot</span>`
+            esc(formatDistance(walk.stops[i + 1].leg))} on foot</span>`
         : `${icon('check')} <span>Last stop on this walk.</span>`}</p>
       <div class="walk-step-nav">
         <button type="button" class="btn btn-secondary" data-act="step-prev" ${prev ? '' : 'disabled'}
@@ -162,11 +212,9 @@ function stopRow(walk, stop, index) {
   const { plaque, note } = stop;
   const done = isCollected(plaque.id);
   const current = routeMapEnabled() && index === walkStep(walk.slug);
-  const previous = index > 0 ? walk.stops[index - 1].plaque : null;
-  const leg = previous
-    ? Math.round(distanceMetres(previous, plaque) * ROUTE_FACTOR) : null;
+  const { leg } = stop;
   return `
-    ${leg !== null ? `<p class="walk-leg">${icon('footsteps')} about ${esc(formatDistance(leg))} on</p>` : ''}
+    ${index ? `<p class="walk-leg">${icon('footsteps')} about ${esc(formatDistance(leg))} on</p>` : ''}
     ${plaqueRow({
       href: plaque.url,
       className: `walk-stop${done ? ' done' : ''}${current ? ' selected' : ''}`,
@@ -188,20 +236,7 @@ function renderWalk(walk) {
   if (routeMapEnabled()) { renderWalkWithRoute(walk); return; }
   const p = walkProgress(walk);
   qs('#walks-body').innerHTML = `
-    <button type="button" class="walk-back" data-act="back">${icon('back')} All walks</button>
-
-    <p class="eyebrow">${esc(walk.area)}</p>
-    <h1 class="screen-title">${esc(walk.name)}</h1>
-    <p class="screen-sub">${esc(walk.tagline)}</p>
-
-    <div class="walk-facts">
-      <div class="walk-fact"><b>${walk.stops.length}</b><span>stops</span></div>
-      <div class="walk-fact"><b>${esc(formatWalkDistance(walk.metres))}</b><span>approx.</span></div>
-      <div class="walk-fact"><b>${walk.minutes} min</b><span>walking</span></div>
-    </div>
-
-    <p class="walk-intro">${esc(walk.intro)}</p>
-    ${walk.startHint ? `<p class="walk-hint">${icon('navigate')} <span>${esc(walk.startHint)}</span></p>` : ''}
+    ${walkHeader(walk)}
 
     <div class="walk-progress card">
       <div class="collection-count"><b>${p.found}</b> / ${fmtNumber(p.total)} stops collected</div>
@@ -233,31 +268,20 @@ function renderWalk(walk) {
     ${walk.stops.map((stop, i) => `<li>${stopRow(walk, stop, i)}</li>`).join('')}
     </ol>
 
-    <p class="walk-note">Distances are estimated from the straight line between consecutive stops
-      with a ${ROUTE_FACTOR}× allowance for street layout. This walk has a
+    <p class="walk-note">${ESTIMATE_NOTE} This walk has a
       <a href="walks/${esc(walk.slug)}/">page of its own</a> you can share or read offline.</p>`;
 }
 
 /**
- * iOS app: the route overview leads. Map (numbered stops, one line in visit
- * order), then the selected stop's card, then the numbered itinerary; the
- * walk's prose and actions follow. Marker N, card "Stop N" and list entry N are
+ * iOS app: the walk's introduction, then the route map (numbered stops, one
+ * line in visit order), the selected stop's card and the numbered itinerary;
+ * the actions follow. Marker N, card "Stop N" and list entry N are
  * always the same stop, because all three read walk.stops and walkStep().
  */
 function renderWalkWithRoute(walk) {
   const p = walkProgress(walk);
   qs('#walks-body').innerHTML = `
-    <button type="button" class="walk-back" data-act="back">${icon('back')} All walks</button>
-
-    <p class="eyebrow">${esc(walk.area)}</p>
-    <h1 class="screen-title">${esc(walk.name)}</h1>
-    <p class="screen-sub">${esc(walk.tagline)}</p>
-
-    <div class="walk-facts">
-      <div class="walk-fact"><b>${walk.stops.length}</b><span>stops</span></div>
-      <div class="walk-fact"><b>${esc(formatWalkDistance(walk.metres))}</b><span>approx.</span></div>
-      <div class="walk-fact"><b>${walk.minutes} min</b><span>walking</span></div>
-    </div>
+    ${walkHeader(walk)}
 
     ${routeOverviewHtml(walk, icon)}
     ${stepCard(walk)}
@@ -267,9 +291,6 @@ function renderWalkWithRoute(walk) {
     <ol class="walk-route" aria-label="All stops in walking order">
     ${walk.stops.map((stop, i) => `<li>${stopRow(walk, stop, i)}</li>`).join('')}
     </ol>
-
-    <p class="walk-intro" style="margin-top:var(--sp-5)">${esc(walk.intro)}</p>
-    ${walk.startHint ? `<p class="walk-hint">${icon('navigate')} <span>${esc(walk.startHint)}</span></p>` : ''}
 
     <div class="walk-progress card">
       <div class="collection-count"><b>${p.found}</b> / ${fmtNumber(p.total)} stops collected</div>
@@ -288,8 +309,7 @@ function renderWalkWithRoute(walk) {
     </a>
 
     <p class="walk-note">Lines on the map join the stops in visit order; they do not follow streets.
-      Distances are estimated from the straight line between consecutive stops with a
-      ${ROUTE_FACTOR}× allowance for street layout.</p>`;
+      ${ESTIMATE_NOTE}</p>`;
   mountRouteMap(qs('#walk-route-slot'), walk, walkStep(walk.slug), (i, { from } = {}) => chooseStop(walk, i, { from }));
 }
 
@@ -326,7 +346,7 @@ async function shareWalk(walk) {
   const url = new URL(`walks/${walk.slug}/`, publicBase()).href;
   const title = `${walk.name} — a self-guided London blue plaque walk`;
   const text = `${walk.name}: a self-guided walk past ${walk.stops.length} blue plaques in `
-    + `${walk.area} — about ${formatWalkDistance(walk.metres)} and ${walk.minutes} minutes on foot.`;
+    + `${walk.area}. About ${formatWalkDistance(walk)}, ${walk.minutes} min walking; allow ${formatDuration(walk.visitMinutes)}.`;
   try {
     if (navigator.share) await navigator.share({ title, text, url });
     else {
@@ -357,6 +377,12 @@ export const currentWalkSlug = () => openSlug;
 export function initWalkScreen(handlerMap) {
   handlers = handlerMap;
   const root = qs('#walks-body');
+
+  // `toggle` does not bubble, hence the capture phase.
+  root.addEventListener('toggle', event => {
+    const slug = event.target.dataset?.walk;
+    if (slug) practicalOpen[event.target.open ? 'add' : 'delete'](slug);
+  }, true);
 
   delegate(root, 'click', '[data-act]', (event, node) => {
     switch (node.dataset.act) {

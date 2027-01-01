@@ -21,8 +21,8 @@ import { evaluate as evaluateQuests, QUESTS } from '../js/quests.js';
 import { recommendNext } from '../js/recommend.js';
 import { encodeBackup, decodeBackup, mergeBackup } from '../js/backup.js';
 import { buildThemes, THEME_DEFS } from '../js/themes.js';
-import { buildWalks, walkProgress, formatWalkDistance, routeDirectionsUrl,
-         ROUTE_FACTOR } from '../js/walks.js';
+import { buildWalks, walkProgress, formatWalkDistance, formatDuration, walkEstimate,
+         routeDirectionsUrl } from '../js/walks.js';
 
 let passed = 0;
 const failures = [];
@@ -323,9 +323,15 @@ check('every stop carries a note', walks.every(w => w.stops.every(s => s.note)))
 check('distance is derived, not declared',
       walks.every(w => w.metres > 300 && w.metres < 5000),
       walks.map(w => `${w.slug}:${Math.round(w.metres)}`).join(' '));
-check('walking time follows from the distance',
-      walks.every(w => w.minutes === Math.max(1, Math.round(w.metres / 80))));
-eq('the route factor is the one the page generator uses', ROUTE_FACTOR, 1.3);
+check('the distance is the sum of the routed legs',
+      walks.every((w, i) => w.metres === walkDefs[i].stops.reduce((n, s) => n + (s.legMetres || 0), 0)));
+check('walking time follows from the distance, to five minutes',
+      walks.every(w => w.minutes % 5 === 0 && Math.abs(w.minutes - w.metres / 80) <= 2.5));
+check('time to allow covers the walking and four minutes a plaque, to a quarter hour',
+      walks.every(w => w.visitMinutes % 15 === 0 && w.visitMinutes >= w.metres / 80 + 4 * w.stops.length
+        && w.visitMinutes < w.metres / 80 + 4 * w.stops.length + 15));
+eq('a walk with an unmeasured leg is dropped', buildWalks(
+  [{ ...walkDefs[0], stops: walkDefs[0].stops.map(({ id, note }) => ({ id, note })) }], dataset.byId).length, 0);
 
 // A stop id that is not in the dataset must drop the whole walk rather than
 // render it short: a route with a hole in the middle is worse than no route.
@@ -349,8 +355,8 @@ check('collecting every stop completes the walk', walkProgress(sampleWalk).compl
 state.saved.collected = {};
 store.invalidate();
 
-eq('short distances are rounded to fifty metres', formatWalkDistance(920), '900 m');
-eq('longer ones get one decimal in kilometres', formatWalkDistance(1699), '1.7 km');
+eq('distance rounds to half a kilometre', [1880, 2390, 3110].map(m => formatWalkDistance(walkEstimate(m, 8))).join(), ['2 km', '2.5 km', '3 km'].join());
+eq('durations read naturally', [45, 60, 75, 120].map(formatDuration).join(), ['45 min', '1 hr', '1 hr 15 min', '2 hr'].join());
 
 const routeUrl = routeDirectionsUrl(sampleWalk);
 check('the route link is a walking direction request',

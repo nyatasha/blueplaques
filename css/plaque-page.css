@@ -333,14 +333,28 @@ a.sp-link:hover { background: var(--ivory-3); }
   font-size: var(--fs-base);
   line-height: 1.7;
   color: var(--ink-800);
-  margin: 0 0 var(--sp-3);
+  margin: var(--sp-4) 0 var(--sp-3);
 }
 
-.walk-hint {
+.walk-practical {
+  margin: var(--sp-4) 0 var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--ink-100);
+  border-radius: var(--r-md);
   font-size: var(--fs-sm);
-  color: var(--ink-500);
-  margin: 0 0 var(--sp-5);
+  line-height: 1.55;
 }
+.walk-practical summary { cursor: pointer; list-style: none; min-height: 44px; }
+.walk-practical summary::-webkit-details-marker { display: none; }
+.walk-ends > span { display: block; }
+.walk-ends b { display: inline-block; min-width: 3.6em; color: var(--ink-500); }
+.walk-practical-more { display: block; margin-top: var(--sp-2); font-weight: 600; color: var(--blue); }
+.walk-practical-more::after { content: " +"; }
+.walk-practical[open] .walk-practical-more::after { content: " \2212"; }
+.walk-practical dl { margin: var(--sp-3) 0 0; }
+.walk-practical dt { margin-top: var(--sp-3); font-weight: 650; }
+.walk-practical dd { margin: 2px 0 0; color: var(--ink-600); }
+.walk-practical dd + dd { margin-top: var(--sp-2); }
 
 .walk-links { margin-top: var(--sp-3); }
 
@@ -474,6 +488,12 @@ a.sp-link:hover { background: var(--ivory-3); }
   font-size: var(--fs-sm);
   color: var(--ink-600);
   line-height: 1.55;
+}
+
+.walk-card-start {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-500);
 }
 
 .walk-card-meta {

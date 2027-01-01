@@ -14,8 +14,9 @@ Release app (simulator), plus a scan of the built app itself.
   3. OFFLINE, new simulator, clean install, web view network blocked before
      main() (refusing proxy + lsof): NP1 plaque cards from search, a map marker
      and walk stops show their text and actions with no image and no credit
-     line; WR1 walk route overview.
-  4. LAYOUT: iPhone SE (3rd generation) at Dynamic Type accessibility-large.
+     line; WR1 walk route overview; WR2 what each of the walks tells a visitor.
+  4. LAYOUT: iPhone SE (3rd generation) at Dynamic Type accessibility-large,
+     WR2 again there.
   5. UPDATE: offline_map.update_pass over the previous Release build
      (--old-commit): two finds saved, this build installed over it, finds kept.
 Exit 0 PASS · 1 FAIL · 2 BLOCKED.
@@ -39,6 +40,8 @@ run, stamp, BUNDLE_ID = dt.run, dt.stamp, dt.BUNDLE_ID
 APP = om.APP
 sys.path.insert(0, os.path.join(ROOT, "scripts", "ios"))
 import photo_gate  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import generate_seo_pages as gen  # noqa: E402
 
 
 def bundle_check(rep):
@@ -71,10 +74,18 @@ def expectations():
     cases = [case("oscar-wilde", "287"), case("barbara-pym", "75918"), case("freddie-mercury", "41802"), case("never-had-one", bare)]
     stops = lambda w: [{"id": str(s["id"]), "title": by[str(s["id"])]["title"], "address": by[str(s["id"])]["address"]}
                        for s in w["stops"]]
+
+    def facts(w):
+        n = len(w["stops"])
+        e = gen.walk_estimate(sum(s.get("legMetres", 0) for s in w["stops"]), n)
+        return [f"{n} plaques", gen.walk_distance(e), f"{e['minutes']} min walking", f"Allow {gen.duration(e['visit_minutes'])}"]
     walk = next(w for w in walks if w["slug"] == "chelsea-riverside")
     other = next(w for w in walks if w["slug"] == "mayfair-handel-to-hendrix")
     return {"cases": cases, "walk": {"slug": walk["slug"], "name": walk["name"], "stops": stops(walk)},
-            "other": {"slug": other["slug"], "name": other["name"], "stops": stops(other)}}
+            "other": {"slug": other["slug"], "name": other["name"], "stops": stops(other)},
+            "all": [{"name": w["name"], "facts": facts(w), "near": w["start"]["near"], "intro": w["intro"],
+                     "start": w["start"]["at"], "finish": w["finish"]["at"], "stops": stops(w),
+                     "practical": [w["start"]["travel"], w["finish"]["travel"], *w["goodToKnow"]]} for w in walks]}
 
 
 # ── passes ───────────────────────────────────────────────────────────────────
@@ -99,6 +110,9 @@ def offline_pass(rep, out, expect, keep):
         run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID])
         rep.say(f"\n── WR1 walk route overview, offline ({stamp()}) ──")
         om.uitest("testWR1WalkRoute", udid, o, env, rep, "WR1")
+        run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID])
+        rep.say(f"\n── WR2 every walk, offline ({stamp()}) ──")
+        om.uitest("testWR2EveryWalk", udid, o, env, rep, "WR2")
         run(["xcrun", "simctl", "terminate", udid, BUNDLE_ID])
         watch.stop()
         proxy.stop()
@@ -142,6 +156,7 @@ def layout_pass(rep, out, expect, keep, size="accessibility-large"):
         rep.check("layout", f"Dynamic Type {size}", r.returncode == 0 and got == size, f"reads back {got}")
         om.uitest("testLY1Layout", udid, o, {"LU_ROUTE": json.dumps(expect), "LU_SHOT": "LY1-SE-AXL"},
                              rep, "LY1")
+        om.uitest("testWR2EveryWalk", udid, o, {"LU_ROUTE": json.dumps(expect), "LU_SHOT": "WR2-SE-AXL"}, rep, "WR2-SE-AXL")
     finally:
         om.drop(rep, dev, udid, keep)
 

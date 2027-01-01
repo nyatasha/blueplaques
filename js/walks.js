@@ -2,34 +2,41 @@
  * Curated self-guided walks.
  *
  * A walk is a hand-picked, ordered run of plaques that already exist in the
- * dataset. `data/walks.json` holds only the identity of a walk — its slug,
- * name, area, prose and its stop ids in walking order. Everything measurable
- * about it (stop count, distance, walking time, which stops are collected) is
- * derived here from the dataset and from the existing collection state, so a
- * walk can never claim a distance the coordinates do not support, and a data
- * refresh re-derives every number.
+ * dataset. `data/walks.json` holds its slug, name, area, prose, practical
+ * notes and its stops in walking order, each with the walking distance from
+ * the stop before it. Those distances come from pedestrian routing done ahead
+ * of time; nothing is routed at run time. The totals a visitor sees (distance,
+ * walking time, time to allow) are derived from them here.
  *
  * The same derivation lives in scripts/generate_seo_pages.py, which writes the
- * crawlable half of the same walk. Both use ROUTE_FACTOR and the walking speed
- * from config.js, and tests/seo.test.py asserts the two agree.
+ * crawlable half of the same walk; tests/walks.test.py asserts the two agree.
  *
  * No new persisted state: progress along a walk is simply how many of its
  * stops are in the collection.
  */
 
 import { WALK_METRES_PER_MIN } from './config.js';
-import { distanceMetres } from './geo.js';
 import { isCollected } from './state.js';
 
 const SOURCE = 'data/walks.json';
 
+/** Minutes to allow at each plaque: finding it, reading it, looking around. */
+export const MINUTES_PER_STOP = 4;
+
 /**
- * Straight-line legs understate a walk: London's streets do not run between
- * two front doors in a line. 1.3 is the ordinary circuity allowance for a
- * dense urban grid, and every distance and duration a walk shows is labelled
- * "approximately" because of it. Shared with the page generator.
+ * The three figures every surface shows, rounded because they are estimates:
+ * distance to the nearest half kilometre, walking time to five minutes, and the
+ * time to allow (walking plus the stops) up to the next quarter of an hour.
+ * Shared with the page generator.
  */
-export const ROUTE_FACTOR = 1.3;
+export function walkEstimate(metres, stopCount) {
+  const walking = metres / WALK_METRES_PER_MIN;
+  return {
+    km: Math.max(0.5, Math.floor(metres / 500 + 0.5) / 2),
+    minutes: Math.max(5, Math.floor(walking / 5 + 0.5) * 5),
+    visitMinutes: Math.ceil((walking + stopCount * MINUTES_PER_STOP) / 15) * 15,
+  };
+}
 
 let walks = [];
 /** Walks dropped at load and why, so a bad stop reference is visible, not silent. */
@@ -51,14 +58,13 @@ export function buildWalks(defs, byId, report = null) {
     if (!def || !SLUG_RE.test(String(def.slug || ''))) { reject(def?.slug, 'bad-slug'); continue; }
     const missing = (def.stops || []).map(stop => String(stop?.id)).filter(id => !byId.get(id));
     if (missing.length) { reject(def.slug, 'unresolved-stops', missing); continue; }
-    const stops = (def.stops || []).map(stop => ({ plaque: byId.get(String(stop.id)), note: stop.note || '' }));
+    // `leg` is the walk from the stop before; the first stop has none.
+    const stops = (def.stops || []).map((stop, i) => ({
+      plaque: byId.get(String(stop.id)), note: stop.note || '', leg: i ? Number(stop.legMetres) : 0 }));
     if (!stops.length) { reject(def.slug, 'no-stops'); continue; }
-
-    let metres = 0;
-    for (let i = 1; i < stops.length; i++) {
-      metres += distanceMetres(stops[i - 1].plaque, stops[i].plaque);
-    }
-    const routeMetres = metres * ROUTE_FACTOR;
+    const unmeasured = stops.filter((s, i) => i && !(s.leg > 0)).map(s => s.plaque.id);
+    if (unmeasured.length) { reject(def.slug, 'no-leg-distance', unmeasured); continue; }
+    const metres = stops.reduce((sum, s) => sum + s.leg, 0);
     out.push({
       slug: def.slug,
       name: def.name || def.slug,
@@ -66,11 +72,14 @@ export function buildWalks(defs, byId, report = null) {
       icon: def.icon || 'map',
       tagline: def.tagline || '',
       intro: def.intro || '',
-      startHint: def.startHint || '',
+      shape: def.shape || '',
+      start: def.start || {},
+      finish: def.finish || {},
+      goodToKnow: def.goodToKnow || [],
       stops,
       ids: stops.map(s => s.plaque.id),
-      metres: routeMetres,
-      minutes: Math.max(1, Math.round(routeMetres / WALK_METRES_PER_MIN)),
+      metres,
+      ...walkEstimate(metres, stops.length),
     });
   }
   return out;
@@ -79,7 +88,8 @@ export function buildWalks(defs, byId, report = null) {
 /** Best-effort: a missing or malformed file costs the walks, nothing else. */
 export async function loadWalks(byId) {
   try {
-    const response = await fetch(SOURCE);
+    // Revalidated: a cached copy from before a release would not match this code.
+    const response = await fetch(SOURCE, { cache: 'no-cache' });
     if (!response.ok) throw new Error(String(response.status));
     const payload = await response.json();
     problems = [];
@@ -113,11 +123,19 @@ export function walkProgress(walk) {
   };
 }
 
-/** `1.7 km` / `900 m` — walks are always long enough to want one decimal. */
-export function formatWalkDistance(metres) {
-  return metres < 1000 ? `${Math.round(metres / 50) * 50} m`
-                       : `${(metres / 1000).toFixed(1)} km`;
+/** `3 km` / `2.5 km` */
+export const formatWalkDistance = walk => `${walk.km} km`;
+
+/** `45 min` / `1 hr` / `1 hr 15 min` */
+export function formatDuration(minutes) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h} hr`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
 }
+
+/** The facts every surface shows, in one order: `8 plaques`, `3 km`, … */
+export const walkFacts = walk => [
+  `${walk.stops.length} plaques`, formatWalkDistance(walk),
+  `${walk.minutes} min walking`, `Allow ${formatDuration(walk.visitMinutes)}`];
 
 /**
  * One tap to walking directions for the whole route.
