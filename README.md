@@ -28,10 +28,10 @@ collect the discoveries you make, and watch your London fill in.
 - **Quest** — five fixed goals that answer "what should I do next?".
 - **My London** — discoveries, percentage of London uncovered, level, recent
   finds, category collections and achievement badges.
-- **Themed collections** — fourteen sets that cut across the categories, each
+- **Themed collections** — fifteen sets that cut across the categories, each
   finishable: Iconic Londoners, Swinging Sixties, Georgian London, South of the
   River, Where They Worked and more. All derived from the data, none hand-listed.
-- **Iconic moments** — collecting one of the 49 Iconic plaques draws it as a
+- **Iconic moments** — collecting an Iconic plaque draws it as a
   plaque and tells you something true about the person.
 - **Backup links** — move a collection to another browser or device without an
   account. The whole save travels inside a URL fragment.
@@ -95,9 +95,19 @@ Three scripts run in order. Each one reads and rewrites
 
 ```bash
 python3 scripts/fetch_plaques.py         # OpenPlaques CSV → GeoJSON, with corrections.py
-python3 scripts/add_fame.py              # + Wikipedia pageviews → fame 0–3
+python3 scripts/add_fame.py              # + Wikipedia readership → views, fame 0–3
 python3 scripts/classify_categories.py   # + category + category_label
 ```
+
+`add_fame.py` measures every linked article over the same fixed 30 days
+(7 August to 5 September 2026) with Wikimedia's Analytics API. A figure is how
+often people read the article, which says who is looked up today, not who
+mattered. 100,000 reads or more is Iconic, 10,000 Famous. `views` is `null` when
+there is no article to measure; that is not the same as 0. Figures already
+recorded are kept, so a data refresh only measures what is new. Wikimedia allows
+10 requests a minute, or 200 if you say who you are: set `WIKIMEDIA_CONTACT` to
+an address of yours to be quicker, and `--cache FILE` to be able to resume.
+Nothing is written unless every article was answered.
 
 A fourth script turns the finished dataset into the crawlable half of the site
 — a page per plaque, a page per category, a page per curated walk, the URL map
@@ -566,7 +576,9 @@ regenerate them with `python3 scripts/generate_seo_pages.py` whenever
 ## Sources and attribution
 
 Plaque data from [OpenPlaques](https://openplaques.org) (public domain).
-Fame tiers derived from Wikipedia monthly pageview counts.
+Fame tiers derived from Wikipedia page view counts by the
+[Wikimedia Analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)
+(CC0 1.0).
 Map data
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL;
 map images from OpenStreetMap.

@@ -233,7 +233,7 @@ def build(raw: str):
             "area": row.get("area", "").strip(),
             "year": extract_year(row.get("erected", "")),
             "photo": row.get("main_photo", "").strip(),
-            "wikipedia": row.get("lead_subject_wikipedia", "").strip(),
+            "wikipedia": corrections.wikipedia(row),
             "lead_roles": row.get("lead_subject_primary_role", "").strip(),
             "colour": row.get("colour", "").strip().lower(),
             "organisations": organisations,
@@ -251,6 +251,27 @@ def build(raw: str):
         })
 
     return features, excluded, total
+
+
+def keep_views(features: list[dict], path: str) -> int:
+    """Carry each readership figure over from the catalogue being replaced.
+
+    A figure is kept while the plaque still links to the same article. What is
+    left without one is what add_fame.py measures, so a refresh cannot re-rank
+    the plaques that are already on the map.
+    """
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as f:
+        old = {x["properties"]["id"]: x["properties"] for x in json.load(f)["features"]}
+    kept = 0
+    for feature in features:
+        p = feature["properties"]
+        was = old.get(p["id"], {})
+        if was.get("views") is not None and was.get("wikipedia") == p["wikipedia"]:
+            p["views"] = was["views"]
+            kept += 1
+    return kept
 
 
 def write_geojson(features: list[dict], path: str) -> None:
@@ -290,6 +311,7 @@ def main(argv=None) -> None:
     print(f"Selecting rows with: {INCLUDE.__name__}()")
     features, excluded, total = build(raw)
 
+    kept = keep_views(features, args.out)
     write_geojson(features, args.out)
     write_excluded(excluded, args.excluded)
 
@@ -302,6 +324,7 @@ def main(argv=None) -> None:
     print(f"  dump rows      {total}")
     print(f"  shipped        {len(features)}  → {args.out}")
     print(f"  excluded       {len(excluded)}  → {args.excluded}")
+    print(f"  readership     {kept} figures kept; add_fame.py measures the rest")
     for reason, count in sorted(reasons.items()):
         print(f"    {reason:<18} {count}")
     if flagged:
@@ -321,7 +344,7 @@ def main(argv=None) -> None:
     print("  schemes:", ", ".join(f"{k} {v}" for k, v in sorted(schemes.items(), key=lambda kv: -kv[1])))
     print("  colours:", ", ".join(f"{k} {v}" for k, v in sorted(colours.items(), key=lambda kv: -kv[1])))
     print()
-    print("Next: classify_categories.py → add_fame.py → generate_seo_pages.py")
+    print("Next: add_fame.py → classify_categories.py → generate_seo_pages.py")
 
 
 if __name__ == "__main__":

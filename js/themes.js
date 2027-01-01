@@ -3,7 +3,7 @@
  *
  * Categories answer "what did this person do". Themes answer the more
  * interesting question: "what do these people have in common". They are the
- * cheaper, more characterful way to earn progress — most are between 15 and 66
+ * cheaper, more characterful way to earn progress — most are between 17 and 66
  * plaques, so a set is finishable in a way that "Politics & Society" (258)
  * never is.
  *
@@ -115,6 +115,20 @@ export const THEME_DEFS = [
     match: p => Boolean(p.colour) && p.colour !== 'blue',
   },
 ];
+
+/**
+ * London Legends as it stood until 2027-01-01, when more than five hundred
+ * missing readership figures were recovered (scripts/add_fame.py). It is a top
+ * twenty-five, the only set a better-measured person can push somebody out of.
+ * Finds made for the earlier list still count towards the Collections
+ * achievements (js/state.js), also after an old backup is restored: a backup
+ * carries finds, not achievements.
+ */
+export const FORMER_LEGENDS = new Set([
+  '6', '25', '35', '54', '171', '178', '189', '205', '287',
+  '297', '348', '381', '426', '548', '550', '559', '599', '628',
+  '1105', '5036', '41595', '41802', '42876', '52362', '55866',
+]);
 
 /**
  * Resolves every theme to a concrete membership set.

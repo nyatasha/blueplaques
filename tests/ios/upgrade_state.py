@@ -9,7 +9,7 @@ same after an older build is replaced by a newer one?
 
 seed     Installs OLD on U (which must not have the app), then with real taps:
          a location-verified find, "Mark as seen" on the walk's other stops and
-         one plaque elsewhere, so finds, a finished walk, achievements, quests
+         two plaques elsewhere, so finds, a finished walk, achievements, quests
          and settings all hold something. Exports the backup with Copy link.
 upgrade  `simctl install` of NEW over OLD on the same device: no uninstall, no
          erase, no storage touched. The data container must keep its path, the
@@ -42,7 +42,9 @@ import progress_tests as pt  # noqa: E402
 
 ROOT, BUNDLE_ID, run = dt.ROOT, dt.BUNDLE_ID, dt.run
 dt.UIT_DERIVED = os.path.join(dt.DD, "LondonUncovered-uitests-release")
-ELSEWHERE = "41802"                       # Freddie Mercury, Feltham: on no walk
+# On no walk used here: Freddie Mercury, Iconic in every build, and Jimi Hendrix, whose missing
+# readership figure was recovered on 2027-01-01, so the same find is worth more after that update.
+ELSEWHERE = ["41802", "595"]
 
 
 def sim(*args):
@@ -80,7 +82,33 @@ def progress_only(ui, walk):
     card (tagline, distance, times) is release copy, which an update may change; progress it may not."""
     text = ui.get("walk", "")
     found = re.search(r"Walk complete|\d+ of \d+ stops collected", text)
-    return {**ui, "walk": [walk if walk in text else text, found.group(0) if found else "no progress shown"]}
+    rest = {k: v for k, v in ui.items() if k not in ("totals", "level")}      # those two: rewards()
+    return {**rest, "walk": [walk if walk in text else text, found.group(0) if found else "no progress shown"]}
+
+
+def due(app, save):
+    """[finds, XP, level] the rules give for a save, from the catalogue inside that very app. An update may
+    correct a plaque's tier, and XP is worked out from the tier, so the two apps need not agree."""
+    data = json.load(open(os.path.join(app, "public/blueplaques/data/plaques.geojson"), encoding="utf-8"))
+    fame = {str(f["properties"]["id"]): f["properties"].get("fame") or 0 for f in data["features"]}
+    _, rule = rf.rules()
+    xp = sum((rule["iconic"] if fame[i] >= 3 else rule["famous"] if fame[i] == 2 else rule["standard"])
+             + (rule["verified"] if c["verified"] else 0) for i, c in save["collected"].items())
+    level = 1
+    while 25 * (level + 1) ** 2 + 25 * (level + 1) - 50 <= xp:
+        level += 1
+    return [len(save["collected"]), xp, level]
+
+
+def shown(ui):
+    return [int(n.replace(",", "")) for k in ("totals", "level") for n in re.findall(r"\d[\d,]*", ui.get(k, ""))]
+
+
+def rewards(rep, group, what, ui, app, save, before):
+    now, old = due(app, save), before["due"]
+    rep.check(group, f"{what}: finds, XP and level on screen are what the rules give", shown(ui) == now,
+              f"shown {shown(ui)}, due {now}")
+    rep.check(group, f"{what}: none of them lower than in the older app", all(n >= o for n, o in zip(now, old)), f"{old} → {now}")
 
 
 def ui_state(lines):
@@ -93,7 +121,7 @@ def expect(name, link="", added=""):
     by = {str(f["properties"]["id"]): f["properties"]
           for f in json.load(open(os.path.join(data, "plaques.geojson")))["features"]}
     walk = next(w for w in json.load(open(os.path.join(data, "walks.json")))["walks"] if w["slug"] == rf.WALK)
-    ids = [str(s["id"]) for s in walk["stops"]][1:] + [ELSEWHERE]
+    ids = [str(s["id"]) for s in walk["stops"]][1:] + [i for i in ELSEWHERE if i not in {str(s["id"]) for s in walk["stops"]}]
     up = {"seed": [{"id": i, "title": by[i]["title"], "query": by[i]["title"].lower()} for i in ids],
           "walkName": walk["name"], "link": link, "added": added, "displayName": name}
     return e, position, up
@@ -133,9 +161,11 @@ def seed(rep, a):
               bool(save.get("settings", {}).get("finishedWalks")) and bool(save.get("unlockedAchievements")),
               json.dumps({k: save.get(k) for k in ("settings", "unlockedAchievements", "completedQuests")}))
     rep.check("seed", "Copy link gives the link on screen", ui.get("backup") and ui["copied_link"] == ui["backup"], ui["copied_link"])
+    was = due(a.app, save)
+    rep.check("seed", "finds, XP and level on screen are what the old app's rules give", shown(ui) == was, f"shown {shown(ui)}, due {was}")
     info = installed(a.udid)
     rep.say(json.dumps(info, indent=2))
-    json.dump({"udid": a.udid, "installed": info, "ui": ui, "stores": st, "map_sha256": map_file(info["app_container"])},
+    json.dump({"udid": a.udid, "due": was, "installed": info, "ui": ui, "stores": st, "map_sha256": map_file(info["app_container"])},
               open(os.path.join(a.out, "state.json"), "w"), indent=2, ensure_ascii=False)
     open(os.path.join(a.out, "backup-link.txt"), "w").write(ui["copied_link"] + "\n")
 
@@ -174,7 +204,8 @@ def upgrade(rep, a):
         rep.check("upgrade", f"{what}: saved record identical", st["prefs_save"] == before["stores"]["prefs_save"]
                   and st["local_save"] == before["stores"]["local_save"],
                   f"{len(pt.ids_of(st['prefs_save']))} finds, rev {before['stores']['prefs_rev']} → {st['prefs_rev']}")
-        rep.check("upgrade", f"{what}: totals, level, walk progress and exported backup read the same",
+        rewards(rep, "upgrade", what, ui, a.app, st["prefs_save"], before)
+        rep.check("upgrade", f"{what}: walk progress and exported backup read the same",
                   progress_only(ui, walk) == progress_only(before["ui"], walk) and "no progress shown" not in progress_only(ui, walk)["walk"],
                   json.dumps({k: [before["ui"].get(k), v] for k, v in ui.items() if v != before["ui"].get(k)}) or "")
     rep.check("upgrade", "offline map file unchanged", after["map_sha256"] == before["map_sha256"], after["map_sha256"])
@@ -212,7 +243,8 @@ def restore(rep, a):
     # The backup link lists finds in stored order, so compare what it carries (plaque, day, verified), not the sequence.
     link = lambda u: (u.split("lu1-")[0], sorted(u.split("lu1-")[1].split("-"))) if "lu1-" in u else u
     same = lambda u: {k: link(v) if isinstance(v, str) else v for k, v in u.items()}
-    rep.check("restore", "totals, level, walk progress and backup contents read the same",
+    rewards(rep, "restore", "restored", ui, a.app, st["prefs_save"], before)
+    rep.check("restore", "walk progress and backup contents read the same",
               same(progress_only(ui, walk)) == same(progress_only(before["ui"], walk))
               and "no progress shown" not in progress_only(ui, walk)["walk"],
               json.dumps({k: [before["ui"].get(k), v] for k, v in ui.items() if v != before["ui"].get(k)}))

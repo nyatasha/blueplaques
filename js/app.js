@@ -360,7 +360,7 @@ function handleCollect(plaque, wantsVerified) {
   announce(`${plaque.title} collected. ${result.xp} XP. ${p.count} of ${p.total} discovered.${note ? ` ${note}` : ''}`);
 
   if (plaque.fame >= 3) {
-    // The 49 Iconic plaques get a moment rather than a toast. Everything that
+    // An Iconic plaque gets a moment rather than a toast. Everything that
     // would have piled up behind it waits until the card is dismissed.
     trackEvent('iconic_collected', { category: plaque.category });
     // Bookkeeping happens now; only the toasts wait behind the card.

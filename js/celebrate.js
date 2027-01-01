@@ -1,8 +1,8 @@
 /**
  * The Iconic collect moment.
  *
- * Collecting a standard discovery raises a toast. Collecting one of the 49
- * Iconic plaques earns something that feels like a card falling out of a
+ * Collecting a standard discovery raises a toast. Collecting an
+ * Iconic plaque earns something that feels like a card falling out of a
  * packet: the plaque is drawn as a plaque, the person gets a line of their own,
  * and the XP lands with it.
  *
@@ -32,9 +32,11 @@ export async function loadIconicNotes(url = 'data/iconic-notes.json') {
 
 /** Where this plaque ranks among the Iconic set by Wikipedia readership. */
 function iconicRank(plaque) {
-  const ranked = state.plaques.filter(p => p.fame >= 3).sort((a, b) => b.views - a.views);
-  const at = ranked.findIndex(p => p.id === plaque.id);
-  return at < 0 ? null : { rank: at + 1, of: ranked.length };
+  if (plaque.fame < 3) return null;
+  const all = state.plaques.filter(p => p.fame >= 3);
+  // Somebody with two plaques has one readership figure: count people, not plaques.
+  const ahead = new Set(all.filter(p => p.views > plaque.views).map(p => p.views));
+  return { rank: ahead.size + 1, of: all.length };
 }
 
 const ordinal = n => {
@@ -58,8 +60,8 @@ function derivedNote(plaque) {
   if (rank && rank.rank <= 10) {
     return `The ${ordinal(rank.rank)} most looked-up person on this whole map.`;
   }
-  if (plaque.dates) {
-    return `${plaque.dates} — one of ${rank ? rank.of : 49} Iconic Londoners on the map.`;
+  if (rank && plaque.dates) {
+    return `${plaque.dates} — one of ${rank.of} Iconic Londoners on the map.`;
   }
   return 'One of the map\'s Iconic Londoners.';
 }

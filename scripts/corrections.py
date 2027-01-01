@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Whose dates are these? And which source addresses and transcriptions are wrong?
+Whose dates are these? And which source addresses, transcriptions and links are wrong?
 
 `life_dates` is worked out here once, stored on every feature in
 data/plaques.geojson, and read from there by the website, the iPhone app and
@@ -74,6 +74,19 @@ INSCRIPTION_CORRECTIONS = {
               EH + "ida-mann/"),
 }
 
+# id → (link in the dump, the article about this subject). Each dump link leads to
+# something else. Read on 2027-01-01. Applied only to the exact link reviewed.
+WIKI = "https://en.wikipedia.org/wiki/"
+WIKIPEDIA_CORRECTIONS = {
+    # a 2014 music album
+    "1644": (WIKI + "The_Tyburn_Tree_(Dark_London)", WIKI + "Tyburn"),
+    # a street in Manhattan
+    "625": (WIKI + "Essex_Street", WIKI + "Essex_Street,_London"),
+    # lists of people with the same name
+    "2509": (WIKI + "Ernest_Jones", WIKI + "Ernest_Jones_(psychoanalyst)"),
+    "2897": (WIKI + "William_Nicholson_(artist)", WIKI + "William_Nicholson_(artist,_born_1872)"),
+}
+
 # id → (dates, source, why the general rule cannot reach them).
 LIFE_DATE_CORRECTIONS = {
     "422":   ("1853–1929", EH + "lillie-langtry/", "error on the plaque itself, 1852"),
@@ -137,6 +150,12 @@ def inscription(row):
     return fixed[1] if fixed and text == fixed[0] else text
 
 
+def wikipedia(row):
+    url = (row.get("lead_subject_wikipedia") or "").strip()
+    fixed = WIKIPEDIA_CORRECTIONS.get(row["id"].strip())
+    return fixed[1] if fixed and url == fixed[0] else url
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--csv", required=True, help="local copy of the OpenPlaques dump")
@@ -154,8 +173,11 @@ def main(argv=None):
         row = rows.get(p["id"])
         if row is None or p["inscription"] not in (row["inscription"].strip(), inscription(row)):
             sys.exit(f"plaque {p['id']}: not the dump this catalogue was built from")
-        new = {"inscription": inscription(row), "address": address(row), "life_dates": life_dates(row)}
+        new = {"inscription": inscription(row), "address": address(row), "life_dates": life_dates(row),
+               "wikipedia": wikipedia(row)}
         changed += any(p.get(k) != v for k, v in new.items())
+        if p.get("wikipedia") != new["wikipedia"]:
+            p["views"] = None        # a count of the wrong article; add_fame.py fills it
         p.update(new)
 
     print(f"{len(data['features'])} plaques, {changed} differ from the dump rules, "

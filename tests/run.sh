@@ -55,6 +55,17 @@ else
 fi
 
 echo
+echo "── readership, tiers, and nobody losing what they earned ────"
+python3 tests/popularity.test.py || status=1
+if [ -x "$JSC" ]; then
+  compat_out="$( cd tests && "$JSC" --module-file=reward_compat.test.mjs 2>&1 )"
+  echo "$compat_out" | grep -E '^(COMPAT|  FAIL)|Exception|Error' || true
+  echo "$compat_out" | grep -q '^COMPAT PASS' || status=1
+else
+  echo "SKIP  JavaScriptCore not found at $JSC"
+fi
+
+echo
 echo "── walks data suite ─────────────────────────────────────────"
 python3 scripts/validate_walks.py || status=1
 python3 scripts/validate_walks.py --self-test || status=1
