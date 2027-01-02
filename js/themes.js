@@ -36,7 +36,7 @@ export const THEME_DEFS = [
   },
   {
     id: 'legends', name: 'London Legends', icon: 'trophy', gold: true,
-    tagline: 'The twenty-five most looked-up people on the map.',
+    tagline: 'The most looked-up people on the map.',
     match: (p, ctx) => p.views >= ctx.top25Views && p.views > 0,
   },
   {
@@ -117,18 +117,57 @@ export const THEME_DEFS = [
 ];
 
 /**
- * London Legends as it stood until 2027-01-01, when more than five hundred
- * missing readership figures were recovered (scripts/add_fame.py). It is a top
- * twenty-five, the only set a better-measured person can push somebody out of.
- * Finds made for the earlier list still count towards the Collections
- * achievements (js/state.js), also after an old backup is restored: a backup
- * carries finds, not achievements.
+ * Four sets as they stood through 1 January 2027, the day more than five hundred
+ * missing readership figures were recovered (scripts/add_fame.py). Three grew.
+ * London Legends is a top twenty-five, so better-measured people pushed others
+ * out. These lists only recognise what was found before the change:
+ *
+ *   - Somebody who had found a whole set by then still sees that they did
+ *     (earlierFinds below, js/mylondon.js). Every find carries its own day, also
+ *     in a backup link, so nothing extra is stored and no date is guessed.
+ *   - Former legends still count towards the Collections achievements
+ *     (js/state.js), also after an old backup is restored.
+ *
+ * What is in a set, and how much of it is found, is always today's list.
  */
-export const FORMER_LEGENDS = new Set([
-  '6', '25', '35', '54', '171', '178', '189', '205', '287',
-  '297', '348', '381', '426', '548', '550', '559', '599', '628',
-  '1105', '5036', '41595', '41802', '42876', '52362', '55866',
-]);
+export const FORMER_SETS = {
+  icons: new Set([
+    '35', '171', '178', '189', '287', '348', '381', '550', '1105',
+    '41595', '41802', '42876', '52362', '55866',
+  ]),
+  legends: new Set([
+    '6', '25', '35', '54', '171', '178', '189', '205', '287', '297',
+    '348', '381', '426', '548', '550', '559', '599', '628', '1105',
+    '5036', '41595', '41802', '42876', '52362', '55866',
+  ]),
+  sixties: new Set([
+    '35', '166', '211', '672', '2121', '41595', '42876', '43972', '51242',
+    '52362', '54310', '60792',
+  ]),
+  victorians: new Set([
+    '15', '22', '27', '45', '63', '92', '97', '101', '124', '205', '287',
+    '297', '305', '331', '380', '382', '426', '453', '466', '559', '573',
+    '599', '619', '1105', '9621', '12090',
+  ]),
+};
+
+// Whole days, because a backup link keeps the day and not the time. A damaged
+// date is stored as 1970 (js/storage.js) and is no evidence of anything.
+const FORMER_FROM = '2020-01-01';
+const FORMER_UNTIL = '2027-01-02';
+
+/**
+ * How much of a set's former list was found while that was the list.
+ * @param {Array<{plaque, entry}>} finds
+ * @returns {{found: number, total: number}|null} null when the set never changed
+ */
+export function earlierFinds(themeId, finds) {
+  const ids = FORMER_SETS[themeId];
+  if (!ids) return null;
+  const found = finds.filter(({ plaque, entry }) => ids.has(plaque.id) &&
+    entry.collectedAt >= FORMER_FROM && entry.collectedAt < FORMER_UNTIL).length;
+  return { found, total: ids.size };
+}
 
 /**
  * Resolves every theme to a concrete membership set.

@@ -102,6 +102,28 @@ extension LUUITests {
         check("UP3 import", failures == 0, "failures=\(failures)")
     }
 
+    /// Reads the cards of the themed sets named in LU_SETS (My London › Collections), as VoiceOver would.
+    func testUP5Collections() throws {
+        let sets = try XCTUnwrap(env["LU_SETS"], "LU_SETS not set").split(separator: "|").map(String.init)
+        let prefix = env["LU_SHOT"] ?? "sets"
+        let app = launch()
+        let web = waitBoot(app)
+        tapSettled(labelled(web.buttons, "==", "My London"))
+        let segment = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != 48", "Collections")).firstMatch
+        check("Collections offered", segment.waitForExistence(timeout: 15))
+        tapSettled(segment)
+        for (i, name) in sets.enumerated() {
+            let card = labelled(web.buttons, "CONTAINS", name)
+            check("\(name) card", card.waitForExistence(timeout: 15))
+            scrollIntoView(app, card)
+            print("LU_UI state set\(i) \(card.label.replacingOccurrences(of: "\n", with: " "))")
+            shot(app, "\(prefix)-\(i + 1)")
+        }
+        sleep(1)
+        app.terminate()
+        check("UP5 collections", failures == 0, "failures=\(failures)")
+    }
+
     /// The name iOS shows: the Home Screen icon, and the app's row and page in Settings.
     func testUP4SystemName() throws {
         let e = try upgradeExpect()

@@ -207,6 +207,18 @@ by_article = {}
 for i, p in P.items():
     by_article.setdefault(title[i], set()).add(p["views"])
 eq("plaques to the same person have the same figure", [t for t, v in by_article.items() if len(v) > 1], [])
+with open(os.path.join(ROOT, "tests", "fixtures", "readership-f831fb6.json"), encoding="utf-8") as f:
+    WAS = json.load(f)["views"]
+fixed = corrections.WIKIPEDIA_CORRECTIONS
+fate = {"kept": [], "replaced": [], "recovered": [], "recovered by a corrected link": [], "unknown": []}
+for i, p in P.items():
+    fate["unknown" if p["views"] is None else "kept" if WAS.get(i) == p["views"] else "replaced" if WAS.get(i)
+         else "recovered by a corrected link" if i in fixed else "recovered"].append(i)
+eq("every plaque accounted for once", {k: len(v) for k, v in fate.items()},
+   {"kept": 445, "replaced": 1, "recovered": 520, "recovered by a corrected link": 3, "unknown": 32})
+eq("the one replaced figure counted the wrong article", fate["replaced"], ["625"])
+eq("no figure is a real 0, and none that was known is now unknown",
+   [i for i, p in P.items() if p["views"] == 0 or (p["views"] is None and WAS.get(i))], [])
 for pid, (wrong, right) in corrections.WIKIPEDIA_CORRECTIONS.items():
     eq(f"{P[pid]['title']} links to the right article", P[pid]["wikipedia"], right)
     eq("  and a later fix upstream is not overwritten",

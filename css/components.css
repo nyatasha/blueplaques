@@ -489,7 +489,7 @@
 .collection:hover { box-shadow: var(--sh-2); }
 .collection:active { transform: scale(.99); }
 .collection-chip {
-  width: 30px; height: 30px;
+  width: 30px; height: 30px; flex-shrink: 0;
   display: grid; place-items: center;
   border-radius: 50%;
   background: var(--blue-050); color: var(--blue);
@@ -520,10 +520,12 @@
   margin-top: var(--sp-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.collection-note { font-size: var(--fs-sm); color: var(--ink-600); margin-top: var(--sp-3); }
 .collection-go { display: flex; align-items: center; gap: 5px; font-size: var(--fs-sm);
   font-weight: 600; color: var(--blue); margin-top: var(--sp-3); }
 .collection-go svg { width: 14px; height: 14px; flex-shrink: 0; }
-.collection .badge svg { width: 12px; height: 12px; }
+.collection .badge { white-space: normal; }
+.collection .badge svg { width: 12px; height: 12px; flex-shrink: 0; }
 
 /* ── Achievements ──────────────────────────────────────────────────────── */
 

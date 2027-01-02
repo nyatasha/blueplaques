@@ -126,6 +126,24 @@ function overview(p) {
 
 /* ── Collections ───────────────────────────────────────────────────────── */
 
+/**
+ * For a set whose list has changed (js/themes.js FORMER_SETS): says what the
+ * person had already done, so a lower count does not read as a loss. The count
+ * itself stays today's.
+ */
+function earlierProgress(t) {
+  const e = t.earlier;
+  if (!e || t.found === t.total) return { badge: '', note: '' };
+  if (e.found === e.total) {
+    return {
+      badge: `<span class="badge badge-iconic" style="margin-bottom:var(--sp-3)">${icon('check')} Earlier set complete</span>`,
+      note: `You found all ${e.total} plaques in the earlier set. ${t.total > e.total
+        ? `It now has ${fmtNumber(t.total)}.` : 'Some of its names have since changed.'}`,
+    };
+  }
+  return { badge: '', note: e.found > t.found ? 'Some names in this set have changed. All your finds are kept.' : '' };
+}
+
 function collections(p) {
   const sorted = [...p.categories].filter(c => c.total > 0)
     .sort((a, b) => b.found - a.found || b.total - a.total);
@@ -136,16 +154,17 @@ function collections(p) {
       <span class="level-xp">${p.themes.filter(t => t.found > 0).length} / ${p.themes.length} started</span>
     </div>
     <div class="collections" style="margin-bottom:var(--sp-8)">
-      ${p.themes.map(t => `
+      ${p.themes.map(t => ({ ...t, before: earlierProgress(t) })).map(t => `
         <button type="button" class="collection${t.found === t.total ? ' complete' : ''}${t.gold ? ' gold' : ''}"
                 data-act="open-theme" data-theme="${esc(t.id)}">
           <div style="display:flex;align-items:center;gap:var(--sp-3)">
             <span class="collection-chip${t.gold ? ' gold' : ''}">${icon(t.icon)}</span>
-            ${t.found === t.total ? `<span class="badge badge-iconic" style="margin-bottom:var(--sp-3)">${icon('star')} Complete</span>` : ''}
+            ${t.found === t.total ? `<span class="badge badge-iconic" style="margin-bottom:var(--sp-3)">${icon('star')} Complete</span>` : t.before.badge}
           </div>
           <div class="collection-name">${esc(t.name)}</div>
           <div class="collection-count"><b>${t.found}</b> / ${fmtNumber(t.total)} discovered</div>
           <div class="bar${t.found === t.total ? ' gold' : ''}"><i style="width:${(t.percent * 100).toFixed(1)}%"></i></div>
+          ${t.before.note ? `<div class="collection-note">${esc(t.before.note)}</div>` : ''}
           <div class="collection-names">${esc(t.tagline)}</div>
           <div class="collection-go">${t.found ? 'Continue' : 'Start'} this set ${icon('arrowRight')}</div>
         </button>`).join('')}

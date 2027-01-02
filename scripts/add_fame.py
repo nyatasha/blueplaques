@@ -16,6 +16,9 @@ about their importance, and a film or an anniversary can move it.
 
 Every plaque is measured over the same fixed PERIOD, so they can be compared and
 a run can be repeated. Figures already recorded are kept; only gaps are fetched.
+445 of them date from before this script recorded a period. That they are from
+this one is inferred: re-measured over it, their 437 articles differ by 2.8% in
+the median, and no other start date fits better.
 To measure a new period, change PERIOD and run with --all. That re-ranks the
 whole map, and with it the XP of people who are already playing.
 

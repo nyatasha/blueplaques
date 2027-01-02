@@ -104,7 +104,10 @@ python3 scripts/classify_categories.py   # + category + category_label
 often people read the article, which says who is looked up today, not who
 mattered. 100,000 reads or more is Iconic, 10,000 Famous. `views` is `null` when
 there is no article to measure; that is not the same as 0. Figures already
-recorded are kept, so a data refresh only measures what is new. Wikimedia allows
+recorded are kept, so a data refresh only measures what is new. The 445 kept from
+before January 2027 came without a recorded period; that it is this one is
+inferred from how closely they match it. The figures and the three bounds are
+fixed for version 1. Wikimedia allows
 10 requests a minute, or 200 if you say who you are: set `WIKIMEDIA_CONTACT` to
 an address of yours to be quicker, and `--cache FILE` to be able to resume.
 Nothing is written unless every article was answered.

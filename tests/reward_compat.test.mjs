@@ -15,11 +15,12 @@ import { loadPlaques } from '../js/data.js';
 import * as store from '../js/state.js';
 import { state } from '../js/state.js';
 import * as storage from '../js/storage.js';
-import { FORMER_LEGENDS } from '../js/themes.js';
+import { FORMER_SETS } from '../js/themes.js';
 import { evaluate as achievements, syncUnlocks } from '../js/achievements.js';
 import { evaluate as quests, syncCompletions } from '../js/quests.js';
 import { encodeBackup, decodeBackup } from '../js/backup.js';
 import { loadWalks, walkProgress } from '../js/walks.js';
+import { xpForLevel } from '../js/config.js';
 import { STORAGE_KEY } from '../js/config.js';
 
 let passed = 0;
@@ -46,8 +47,9 @@ const tiers = d => [0, 1, 2, 3].map(f => d.plaques.filter(p => p.fame === f).len
 use(then);
 eq('the old catalogue is rebuilt exactly: 685, 195, 107, 14', tiers(then), [685, 195, 107, 14]);
 const themesThen = state.themes;
-eq('the former legends are the old top twenty-five',
-   [...themesThen.find(t => t.id === 'legends').ids].sort(), [...FORMER_LEGENDS].sort());
+for (const [id, ids] of Object.entries(FORMER_SETS)) {
+  eq(`the former list of ${id} is the one the old site had`, [...ids].sort(), [...themesThen.find(t => t.id === id).ids].sort());
+}
 use(now);
 check('no plaque drops a tier', now.plaques.every(p => p.fame >= then.byId.get(p.id).fame),
       now.plaques.filter(p => p.fame < then.byId.get(p.id).fame).map(p => p.title).join());
@@ -55,6 +57,10 @@ for (const t of themesThen) {
   const today = state.themes.find(x => x.id === t.id);
   check(`collection kept: ${t.name}`, !!today && (t.id === 'legends' || [...t.ids].every(id => today.ids.has(id))));
 }
+eq('exactly the sets whose list changed have a former list', state.themes.filter(t => {
+  const was = themesThen.find(x => x.id === t.id).ids;
+  return was.size !== t.ids.size || [...was].some(id => !t.ids.has(id));
+}).map(t => t.id).sort(), Object.keys(FORMER_SETS).sort());
 const walks = await loadWalks(now.byId);
 
 /* ── Players ────────────────────────────────────────────────────────────── */
@@ -124,7 +130,7 @@ function sweep(name, lists) {
   }
   check(`${name} (${lists.length})`, !bad, bad);
 }
-const L = [...FORMER_LEGENDS];
+const L = [...FORMER_SETS.legends];
 const triples = [];
 for (let a = 0; a < 25; a++) for (let b = a + 1; b < 25; b++) for (let c = b + 1; c < 25; c += 3) triples.push([L[a], L[b], L[c]]);
 sweep('Set Collector earned with three former legends', triples);
@@ -159,6 +165,54 @@ if (promoted) {
   eq('a new find earns what its tier says, and the total moves by exactly that', store.progress().xp - xp, gained);
   eq('  the same as anyone who had already found it', gained, store.xpFor(promoted, false));
 } else check('a recovered plaque is famous or iconic', false);
+
+print('\n  a set finished before its list changed');
+{
+  const dated = (list, when) => { const s = save(list); list.forEach((id, i) => { s.collected[id].collectedAt = typeof when === 'function' ? when(i) : when; }); return s; };
+  const earlier = (saved, id) => { state.saved = saved; store.invalidate(); return store.progress().themes.find(t => t.id === id).earlier; };
+  const done = (saved, id) => { const e = earlier(saved, id); return e.found === e.total; };
+  for (const [id, ids] of Object.entries(FORMER_SETS)) {
+    const all = [...ids];
+    eq(`${id}: everything found before is recognised`, done(dated(all, '2026-11-01T10:00:00.000Z'), id), true);
+    eq(`${id}: the last one found on the day of the change too`, done(dated(all, i => (i ? '2026-11-01T10:00:00.000Z' : '2027-01-01T23:59:59.999Z')), id), true);
+    eq(`${id}: one plaque short is not`, done(dated(all.slice(1), '2026-11-01T10:00:00.000Z'), id), false);
+    eq(`${id}: nor the last one found the day after`, done(dated(all, i => (i ? '2026-11-01T10:00:00.000Z' : '2027-01-02T00:00:00.000Z')), id), false);
+    eq(`${id}: nor somebody new who finds the old list now`, done(dated(all, '2027-03-01T10:00:00.000Z'), id), false);
+    eq(`${id}: a find whose date was damaged proves nothing`, done(storage.sanitiseSave({ collected: { ...dated(all, '2026-11-01T10:00:00.000Z').collected, [all[0]]: { verified: true } } }), id), false);
+    const mine = dated(all, i => (i ? '2026-11-01T10:00:00.000Z' : '2027-01-01T23:30:00.000Z'));
+    state.saved = mine; store.invalidate();
+    const before = read(), link = encodeBackup(mine);
+    state.saved = storage.sanitiseSave(save([])); store.applyBackup(decodeBackup(link).entries);
+    eq(`${id}: the same after restoring a backup on a new device`, [done(state.saved, id), lost(before, read())], [true, '']);
+  }
+  state.saved = save([]); store.resetProgress();
+  eq('after a reset nothing is recognised', store.progress().themes.filter(t => t.earlier?.found).length, 0);
+  eq('a set that never changed has no former list', store.progress().themes.filter(t => t.earlier).length, 4);
+}
+
+print('\n  the reward model of version 1, frozen 2027-01-02');
+{
+  eq('1,001 plaques, all different', [now.plaques.length, new Set(ids).size], [1001, 1001]);
+  eq('33 Iconic, 226 Famous, 742 Standard', [3, 2].map(f => tiers(now)[f]).concat(tiers(now)[0] + tiers(now)[1]), [33, 226, 742]);
+  eq('XP per find', [[3, 50], [2, 25], [1, 10], [0, 10]].every(([f, xp]) => now.plaques.filter(p => p.fame === f)
+    .every(p => store.xpFor(p, false) === xp && store.xpFor(p, true) === xp + 10)), true);
+  state.saved = save(ids); store.invalidate();
+  eq('everything seen: 14,720 XP', store.progress().xp - 10 * store.progress().verified, 14720);
+  Object.values(state.saved.collected).forEach(c => { c.verified = true; }); store.invalidate();
+  const p = store.progress();
+  eq('everything verified: 24,730 XP, level 30', [p.xp, p.level], [24730, 30]);
+  check('  and level 31 is out of reach', xpForLevel(31) > p.xp);
+  eq('everything found finishes every set, achievement and quest',
+     [p.themes.every(t => t.found === t.total), achievements().every(a => a.unlocked), quests().every(q => q.done)], [true, true, true]);
+  eq('the four walks', Object.fromEntries(walks.map(w => [w.slug, w.ids.join()])), {
+    'bloomsbury-writers': '426,186,664,577,161,307,559,409',
+    'chelsea-riverside': '287,63,505,52362,70,380,203,473',
+    'mayfair-handel-to-hendrix': '6,22,297,599,4866,337,595',
+    'hampstead-village': '629,231,371,165,105,474,1758,469',
+  });
+  const notes = Object.keys(JSON.parse(readFile('../data/iconic-notes.json'))).filter(k => !k.startsWith('_'));
+  eq('16 discovery notes, each on a plaque', [notes.length, notes.every(id => now.byId.has(id))], [16, true]);
+}
 
 print('\n  the line on an Iconic card');
 {

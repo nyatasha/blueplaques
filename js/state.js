@@ -10,7 +10,7 @@
 import { XP, CATEGORIES, levelFromXp, xpForLevel } from './config.js';
 import * as storage from './storage.js';
 import { mergeBackup } from './backup.js';
-import { buildThemes, FORMER_LEGENDS } from './themes.js';
+import { buildThemes, earlierFinds, FORMER_SETS } from './themes.js';
 
 const listeners = new Set();
 
@@ -184,13 +184,14 @@ export function progress() {
       id: theme.id, name: theme.name, tagline: theme.tagline,
       icon: theme.icon, gold: !!theme.gold,
       total: theme.total, found, percent: theme.total ? found / theme.total : 0,
+      earlier: earlierFinds(theme.id, collectedPlaques),
     };
   });
 
   // For the Collections achievements only: a find made while the plaque was a
   // London Legend goes on counting as one. The set itself shows today's members.
   let formerLegends = 0;
-  for (const id of collectedIds) if (FORMER_LEGENDS.has(id)) formerLegends++;
+  for (const id of collectedIds) if (FORMER_SETS.legends.has(id)) formerLegends++;
   const towards = themes.map(t => (t.id === 'legends' ? Math.max(t.found, formerLegends) : t.found));
 
   const categories = CATEGORIES.map(c => {

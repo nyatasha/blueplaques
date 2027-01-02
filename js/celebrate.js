@@ -61,7 +61,7 @@ function derivedNote(plaque) {
     return `The ${ordinal(rank.rank)} most looked-up person on this whole map.`;
   }
   if (rank && plaque.dates) {
-    return `${plaque.dates} — one of ${rank.of} Iconic Londoners on the map.`;
+    return `${plaque.dates} — one of ${rank.of} Iconic plaques on the map.`;
   }
   return 'One of the map\'s Iconic Londoners.';
 }
